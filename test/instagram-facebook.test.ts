@@ -38,7 +38,7 @@ test('Instagram par la connexion Facebook : du lien de connexion à la publicati
   assert.equal(inbox.listConversations().length, 2);
 });
 
-test('jeton court prolongé, et compte non lié à une Page expliqué', async () => {
+test('jeton court prolongé', async () => {
   let exchanged = false;
   overrides.push({ match: /GET .*oauth\/access_token/, reply: (c) => {
     if (c.query.get('grant_type') === 'fb_exchange_token') { exchanged = true; return [200, { access_token: 'long' }]; }
@@ -46,6 +46,27 @@ test('jeton court prolongé, et compte non lié à une Page expliqué', async ()
   } });
   await connect();
   assert.ok(exchanged);
+});
+
+test('aucun compte trouvé : la vraie cause est expliquée', async () => {
+  const all = ['instagram_basic', 'pages_show_list', 'pages_read_engagement'];
+  const meta = (pages: unknown[], scopes: string[], granular: unknown[] = []) => {
+    overrides.length = 0;
+    overrides.push({ match: /me\/accounts/, reply: () => [200, { data: pages }] });
+    overrides.push({ match: /debug_token/, reply: () => [200, { data: { scopes, granular_scopes: granular } }] });
+  };
+  meta([], ['pages_show_list']);
+  await assert.rejects(connect(), /pas accordé ces autorisations : instagram_basic, pages_read_engagement/);
+  meta([], all);
+  await assert.rejects(connect(), /aucune Page Facebook/);
+  meta([{ id: 'p', name: 'LayerCraft', access_token: 't' }], all);
+  await assert.rejects(connect(), /« LayerCraft », mais sans compte Instagram lié/);
+});
+
+test('Page absente de la liste mais autorisée : retrouvée grâce au jeton', async () => {
+  overrides.length = 0;
   overrides.push({ match: /me\/accounts/, reply: () => [200, { data: [] }] });
-  await assert.rejects(connect(), /lié à une Page Facebook/);
+  overrides.push({ match: /debug_token/, reply: () => [200, { data: { scopes: [], granular_scopes: [{ scope: 'pages_show_list', target_ids: ['page9'] }, { scope: 'instagram_basic', target_ids: ['ig1'] }] } }] });
+  overrides.push({ match: /\/page9$/, reply: () => [200, { id: 'page9', name: 'P', access_token: 'fb-page', instagram_business_account: { id: 'ig1', username: 'atelier3d' } }] });
+  assert.deepEqual(await connect(), ['atelier3d']);
 });
