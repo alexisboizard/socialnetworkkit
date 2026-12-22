@@ -78,6 +78,22 @@ Une page demande ton accord et te laisse choisir entre lecture seule et lecture-
 
 Les fichiers de la médiathèque sont accessibles à quiconque connaît leur adresse, impossible à deviner. C'est nécessaire pour que les réseaux les téléchargent.
 
+## Déployer automatiquement
+
+À chaque envoi sur `main`, GitHub Actions lance les tests puis `deploy.sh` sur le VPS. Si la nouvelle version ne démarre pas, la précédente est rétablie.
+
+Secrets à créer dans Settings, Secrets and variables, Actions :
+
+| Secret | Valeur |
+|---|---|
+| `VPS_HOST` | adresse IP du VPS |
+| `VPS_USER` | utilisateur SSH, autorisé à utiliser Docker |
+| `VPS_SSH_KEY` | clé privée réservée au déploiement |
+| `VPS_HOST_KEY` | clé publique du serveur, contenu de `/etc/ssh/ssh_host_ed25519_key.pub` |
+| `VPS_PORT` | seulement si SSH n'utilise pas le port 22 |
+
+Dans `~/.ssh/authorized_keys`, limite cette clé au script : `restrict,command="/chemin/vers/socialnetworkkit/deploy.sh" ssh-ed25519 …`
+
 ## Sauvegarder
 
 Tout est dans le volume `data` (base SQLite et médias). Garde aussi `APP_SECRET` : sans lui, il faut reconnecter tous les comptes.
