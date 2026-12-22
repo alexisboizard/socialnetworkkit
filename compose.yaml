@@ -1,0 +1,19 @@
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      PORT: 3000
+    volumes: [data:/data]
+    restart: unless-stopped
+    # Laisse finir une vidéo en cours d'envoi avant de s'arrêter.
+    stop_grace_period: 5m
+  caddy:
+    image: caddy:2
+    command: caddy reverse-proxy --from ${PUBLIC_URL} --to app:3000
+    ports: ["80:80", "443:443"]
+    volumes: [caddy:/data]
+    restart: unless-stopped
+volumes:
+  data:
+  caddy:

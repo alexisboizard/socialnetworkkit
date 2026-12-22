@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Social Network Kit</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#planning"><img src="/icon.svg" alt="" width="26" height="26">Social Network Kit</a>
+  <nav aria-label="Sections">
+    <a href="#planning">Planning</a>
+    <a href="#reception">Réception</a>
+    <a href="#statistiques">Statistiques</a>
+    <a href="#medias">Médias</a>
+    <a href="#connexions">Connexions</a>
+  </nav>
+  <button class="primary" id="new-post">Nouveau post</button>
+</header>
+<main id="view" tabindex="-1"></main>
+<dialog id="editor" aria-labelledby="editor-title"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

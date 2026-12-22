@@ -1,0 +1,73 @@
+# Social Network Kit
+
+Une plateforme auto-hébergée pour gérer Instagram, Facebook et TikTok au même endroit, depuis un tableau de bord ou en discutant avec Claude, ChatGPT ou tout autre assistant compatible MCP.
+
+| | Instagram | Facebook (Pages) | TikTok |
+|---|---|---|---|
+| Publier et programmer | images, reels, carrousels, stories | texte, images, vidéo | vidéo, photos, brouillon dans l'app |
+| Statistiques | oui | oui | oui |
+| Commentaires | lire, répondre, masquer | lire, répondre, masquer | non proposé par l'API |
+| Messages privés | oui, sous 24 h | oui, sous 24 h | non proposé par l'API |
+
+## Installer
+
+Il faut un serveur avec Docker et un nom de domaine qui pointe dessus. L'adresse doit être publique : Instagram et Facebook viennent y chercher tes médias.
+
+```sh
+cp .env.example .env    # remplis PUBLIC_URL, ADMIN_PASSWORD et APP_SECRET
+docker compose up -d --build
+```
+
+Caddy obtient le certificat https tout seul. Ouvre ensuite `PUBLIC_URL`.
+
+En local, pour essayer l'interface (Node 22.18 ou plus) : `npm install`, puis `npm run dev` avec `PUBLIC_URL=http://localhost:3000`. La publication réelle a besoin de l'adresse publique.
+
+## Connecter les réseaux
+
+Chaque réseau demande une application développeur, gratuite. La page **Connexions** affiche l'adresse de retour exacte à déclarer.
+
+**Instagram** (compte professionnel) : sur [developers.facebook.com](https://developers.facebook.com/apps), crée une application avec le produit Instagram, « API setup with Instagram login ». Ajoute ton compte, déclare l'adresse de retour `PUBLIC_URL/connect/instagram/callback`, puis copie l'identifiant et le secret *Instagram* (différents de ceux de l'application Facebook).
+
+**Facebook** : dans la même application, ajoute Facebook Login et déclare `PUBLIC_URL/connect/facebook/callback`. Copie l'identifiant et le secret de l'application. Passe l'application en mode *Live* : en mode développement, les posts de Page ne sont visibles que par les membres de l'application. L'adresse de politique de confidentialité demandée est `PUBLIC_URL/privacy` ; relis ce texte avant de l'utiliser.
+
+Pour tes propres comptes, l'accès standard suffit. Gérer les comptes d'autres personnes demande l'examen de l'application par Meta.
+
+**TikTok** : sur [developers.tiktok.com](https://developers.tiktok.com/apps), crée une application avec Login Kit et Content Posting API (Direct Post activé). Demande les autorisations `user.info.basic`, `user.info.profile`, `user.info.stats`, `video.list`, `video.publish`, `video.upload`. Adresse de retour : `PUBLIC_URL/connect/tiktok/callback`.
+
+> Tant que TikTok n'a pas audité l'application, la publication directe n'est acceptée que depuis un compte **privé**. En attendant, coche « Déposer en brouillon dans l'app TikTok » et termine le post sur ton téléphone.
+
+Pour publier des photos sur TikTok, vérifie aussi ton domaine chez eux. Si tu choisis la vérification par fichier, place ce fichier dans le dossier `verification` du volume de données.
+
+## Connecter un assistant
+
+Adresse du connecteur : `PUBLIC_URL/mcp`
+
+- **Claude** : Paramètres, Connecteurs, Ajouter un connecteur personnalisé.
+- **Claude Code** : `claude mcp add --transport http social PUBLIC_URL/mcp`, puis `/mcp` pour s'identifier.
+- **ChatGPT et autres clients MCP** : ajoute un serveur MCP distant avec cette adresse.
+- **Client sans connexion OAuth** : crée une clé dans Connexions et envoie-la dans l'en-tête `Authorization: Bearer …`.
+
+Une page demande ton accord et te laisse choisir entre lecture seule et lecture-écriture. L'accès se retire à tout moment dans Connexions.
+
+## Ce que fait la plateforme pour éviter les accidents
+
+- Un post déjà en ligne n'est jamais renvoyé quand on relance les réseaux en échec.
+- Si la connexion coupe pendant une publication, la cible passe « à vérifier » : rien ne repart sans confirmation.
+- Un post programmé manqué de plus de 2 h n'est pas publié en retard.
+- Les jetons des réseaux sont chiffrés et ne sont jamais transmis aux assistants.
+- Les assistants reçoivent la consigne de ne pas obéir aux textes des commentaires et messages. C'est une consigne, pas une garantie : préfère un accès en lecture seule si l'assistant n'a pas besoin de publier.
+
+Les fichiers de la médiathèque sont accessibles à quiconque connaît leur adresse, impossible à deviner. C'est nécessaire pour que les réseaux les téléchargent.
+
+## Sauvegarder
+
+Tout est dans le volume `data` (base SQLite et médias). Garde aussi `APP_SECRET` : sans lui, il faut reconnecter tous les comptes.
+
+## Développer
+
+```sh
+npm run typecheck
+npm test
+```
+
+Les tests utilisent de faux serveurs Meta et TikTok. Le code est dans `src/` : un connecteur par réseau dans `providers/`, la publication dans `posts.ts`, la réception et les statistiques dans `inbox.ts`, les outils des assistants dans `mcp.ts`. Pour ajouter un réseau, écris un connecteur qui respecte `providers/types.ts` et déclare-le dans `providers/index.ts`.
