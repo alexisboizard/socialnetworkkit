@@ -23,13 +23,13 @@ main() {
   fi
 
   echo "La version ${target:0:7} ne démarre pas. Journaux :"
-  docker compose logs --tail 40 app || true
+  docker compose logs --tail 40 || true
   git checkout --quiet --detach "$previous"
   if start; then echo "Version précédente rétablie : ${previous:0:7}"; else echo "La version précédente ne démarre pas non plus : interviens sur le serveur."; fi
   exit 1
 }
 
-start() { docker compose up --detach --build --wait --wait-timeout 120; }
+start() { docker compose up --detach --build --remove-orphans --wait --wait-timeout 120; }
 
 main "$@"
 exit

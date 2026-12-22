@@ -11,33 +11,16 @@ Une plateforme auto-hébergée pour gérer Instagram, Facebook et TikTok au mêm
 
 ## Installer
 
-Il faut un serveur avec Docker et un nom de domaine qui pointe dessus. L'adresse doit être publique : Instagram et Facebook viennent y chercher tes médias.
+Il faut un serveur avec Docker, Nginx Proxy Manager (lui aussi dans Docker) et un nom de domaine qui pointe dessus. L'adresse doit être publique : Instagram et Facebook viennent y chercher tes médias.
 
 ```sh
-cp .env.example .env    # remplis PUBLIC_URL, ADMIN_PASSWORD et APP_SECRET
-docker compose --profile https up -d --build
+cp .env.example .env    # remplis PUBLIC_URL, ADMIN_PASSWORD, APP_SECRET et PROXY_NETWORK
+docker compose up -d --build
 ```
 
-Caddy obtient le certificat https tout seul. Ouvre ensuite `PUBLIC_URL`.
+`PROXY_NETWORK` est le réseau Docker de Nginx Proxy Manager (`docker network ls` pour le trouver, `npm_default` par défaut). L'application n'ouvre aucun port sur le serveur.
 
-**Avec Nginx Proxy Manager dans Docker** : ajoute à `.env` les lignes `COMPOSE_FILE=compose.yaml:compose.npm.yaml` et `PROXY_NETWORK=` suivie du réseau Docker de Nginx Proxy Manager, puis lance `docker compose up -d --build`. Crée ensuite un Proxy Host vers `http`, `socialkit`, port `3000`, avec un certificat SSL et « Force SSL ». Laisse « Block Common Exploits » et les Access Lists désactivés : ils peuvent bloquer les réseaux et les assistants.
-
-**Un autre serveur web tourne déjà sur les ports 80 et 443 ?** Lance `docker compose up -d --build`, sans le profil `https`, et fais pointer ton domaine vers `127.0.0.1:3000`. Exemple pour Nginx, à compléter avec `certbot --nginx -d social.example.com` :
-
-```nginx
-server {
-    listen 80;
-    server_name social.example.com;
-    client_max_body_size 500m;
-    location / {
-        proxy_pass http://127.0.0.1:3000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 300s;
-    }
-}
-```
+Dans Nginx Proxy Manager, crée un Proxy Host vers `http`, `socialkit`, port `3000`, avec un certificat SSL et « Force SSL ». Laisse « Block Common Exploits » et les Access Lists désactivés : ils peuvent bloquer les réseaux et les assistants. Ouvre ensuite `PUBLIC_URL`.
 
 En local, pour essayer l'interface (Node 22.18 ou plus) : `npm install`, puis `npm run dev` avec `PUBLIC_URL=http://localhost:3000`. La publication réelle a besoin de l'adresse publique.
 
