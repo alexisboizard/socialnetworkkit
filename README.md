@@ -15,10 +15,27 @@ Il faut un serveur avec Docker et un nom de domaine qui pointe dessus. L'adresse
 
 ```sh
 cp .env.example .env    # remplis PUBLIC_URL, ADMIN_PASSWORD et APP_SECRET
-docker compose up -d --build
+docker compose --profile https up -d --build
 ```
 
 Caddy obtient le certificat https tout seul. Ouvre ensuite `PUBLIC_URL`.
+
+**Un serveur web tourne déjà sur les ports 80 et 443 ?** Lance `docker compose up -d --build`, sans le profil `https`, et fais pointer ton domaine vers `127.0.0.1:3000`. Exemple pour Nginx, à compléter avec `certbot --nginx -d social.example.com` :
+
+```nginx
+server {
+    listen 80;
+    server_name social.example.com;
+    client_max_body_size 500m;
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 300s;
+    }
+}
+```
 
 En local, pour essayer l'interface (Node 22.18 ou plus) : `npm install`, puis `npm run dev` avec `PUBLIC_URL=http://localhost:3000`. La publication réelle a besoin de l'adresse publique.
 
