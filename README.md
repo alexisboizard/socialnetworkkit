@@ -30,6 +30,8 @@ Chaque réseau demande une application développeur, gratuite. La page **Connexi
 
 **Instagram** (compte professionnel) : sur [developers.facebook.com](https://developers.facebook.com/apps), crée une application avec le produit Instagram, « API setup with Instagram login ». Ajoute ton compte, déclare l'adresse de retour `PUBLIC_URL/connect/instagram/callback`, puis copie l'identifiant et le secret *Instagram* (différents de ceux de l'application Facebook).
 
+*Variante « API setup with Facebook login »* : si le lien de connexion fourni par Meta commence par `facebook.com`, renseigne aussi `INSTAGRAM_LOGIN_CONFIG_ID` (le nombre après `config_id=`) et utilise l'identifiant et la clé secrète de l'application Meta. Le compte Instagram doit être lié à une Page Facebook, et la configuration contenir `instagram_basic`, `instagram_content_publish`, `instagram_manage_comments`, `instagram_manage_insights`, `instagram_manage_messages`, `pages_show_list`, `pages_read_engagement` et `business_management`. Déclare l'adresse de retour dans les paramètres de Facebook Login for Business. Changer de variante demande de reconnecter le compte.
+
 **Facebook** : dans la même application, ajoute Facebook Login et déclare `PUBLIC_URL/connect/facebook/callback`. Copie l'identifiant et le secret de l'application. Passe l'application en mode *Live* : en mode développement, les posts de Page ne sont visibles que par les membres de l'application. L'adresse de politique de confidentialité demandée est `PUBLIC_URL/privacy` ; relis ce texte avant de l'utiliser.
 
 Pour tes propres comptes, l'accès standard suffit. Gérer les comptes d'autres personnes demande l'examen de l'application par Meta.

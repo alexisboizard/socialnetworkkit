@@ -2,16 +2,40 @@ import { config } from '../config.ts';
 import { UncertainError, UserError } from '../errors.ts';
 import { sleep } from '../util.ts';
 import { call } from './http.ts';
-import type { Provider, PublishMedia, RemotePost, Session } from './types.ts';
+import type { ConnectedAccount, Provider, PublishMedia, RemotePost, Session } from './types.ts';
 
 const NET = 'Instagram';
-const graph = (path: string) => `${config.urls.instagramGraph}/${config.graphVersion}/${path}`;
+/**
+ * Meta propose deux parcours. Avec la connexion Facebook, tout passe par graph.facebook.com avec le jeton de la Page
+ * liée au compte (« me » y désigne donc la Page). Sinon, par graph.instagram.com avec un jeton Instagram.
+ */
+const viaFacebook = Boolean(config.instagram.loginConfigId);
+const graph = (path: string) => `${viaFacebook ? config.urls.facebookGraph : config.urls.instagramGraph}/${config.graphVersion}/${path}`;
 const iso = (value: string) => new Date(value).toISOString();
 
 const SCOPES = [
   'instagram_business_basic', 'instagram_business_content_publish', 'instagram_business_manage_comments',
   'instagram_business_manage_messages', 'instagram_business_manage_insights',
 ];
+
+async function exchangeViaFacebook(code: string, redirectUri: string): Promise<ConnectedAccount[]> {
+  const app = { client_id: config.instagram.id, client_secret: config.instagram.secret };
+  const first = await call('Meta', graph('oauth/access_token'), { query: { ...app, redirect_uri: redirectUri, code } });
+  // Selon la configuration, Meta rend un jeton court à prolonger, ou un jeton système déjà permanent.
+  const long = first.expires_in
+    ? await call('Meta', graph('oauth/access_token'), { query: { ...app, grant_type: 'fb_exchange_token', fb_exchange_token: first.access_token } })
+    : first;
+  const { data } = await call('Meta', graph('me/accounts'), {
+    query: { fields: 'access_token,instagram_business_account{id,username,profile_picture_url}', limit: 100 }, token: long.access_token,
+  });
+  const linked = (data ?? []).filter((page: any) => page.instagram_business_account && page.access_token);
+  if (!linked.length) {
+    throw new UserError("Aucun compte Instagram professionnel trouvé. Vérifie qu'il est lié à une Page Facebook, puis recommence en cochant cette Page et ce compte Instagram.");
+  }
+  return linked.map(({ access_token, instagram_business_account: ig }: any) => ({
+    externalId: String(ig.id), username: ig.username, avatarUrl: ig.profile_picture_url, accessToken: access_token,
+  }));
+}
 
 async function createContainer(s: Session, params: Record<string, string>): Promise<string> {
   const { id } = await call<{ id: string }>(NET, graph(`${s.externalId}/media`), { form: params, token: s.token });
@@ -37,12 +61,19 @@ export const instagram: Provider = {
   configured: () => Boolean(config.instagram.id && config.instagram.secret),
 
   authorizeUrl(state, redirectUri) {
+    if (viaFacebook) {
+      return `https://www.facebook.com/${config.graphVersion}/dialog/oauth?${new URLSearchParams({
+        client_id: config.instagram.id, config_id: config.instagram.loginConfigId, redirect_uri: redirectUri,
+        response_type: 'code', override_default_response_type: 'true', state,
+      })}`;
+    }
     return `https://www.instagram.com/oauth/authorize?${new URLSearchParams({
       client_id: config.instagram.id, redirect_uri: redirectUri, response_type: 'code', scope: SCOPES.join(','), state,
     })}`;
   },
 
   async exchange(code, redirectUri) {
+    if (viaFacebook) return exchangeViaFacebook(code, redirectUri);
     const short = await call(NET, `${config.urls.instagramApi}/oauth/access_token`, {
       form: { client_id: config.instagram.id, client_secret: config.instagram.secret, grant_type: 'authorization_code', redirect_uri: redirectUri, code },
     });
@@ -104,7 +135,7 @@ export const instagram: Provider = {
   },
 
   async followers(s) {
-    return (await call(NET, graph('me'), { query: { fields: 'followers_count' }, token: s.token })).followers_count;
+    return (await call(NET, graph(s.externalId), { query: { fields: 'followers_count' }, token: s.token })).followers_count;
   },
 
   async posts(s) {

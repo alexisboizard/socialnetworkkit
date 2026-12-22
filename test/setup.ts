@@ -18,9 +18,11 @@ function answer(c: Call): [number, unknown] {
   if (p === '/oauth/access_token' && c.method === 'POST') return [200, { access_token: 'ig-short', user_id: 1 }];
   if (p === '/access_token') return [200, { access_token: 'ig-long', expires_in: 5184000 }];
   if (p === '/oauth/access_token') return [200, { access_token: 'fb-user' }];
+  if (p === '/me/accounts' && c.query.get('fields')!.includes('instagram')) return [200, { data: [{ id: 'page0', access_token: 'sans-ig' }, { id: 'page1', access_token: 'fb-page', instagram_business_account: { id: 'ig1', username: 'atelier3d' } }] }];
   if (p === '/me/accounts') return [200, { data: [{ id: 'page1', name: 'Atelier', access_token: 'fb-page' }] }];
   if (p === '/me') return [200, { user_id: 'ig1', username: 'atelier3d', followers_count: 1234 }];
   if (p === '/ig1/media' && c.method === 'GET') return [200, { data: [{ id: 'm1', caption: 'Vase <img src=x onerror=alert(1)>', permalink: 'https://instagram.com/p/m1', timestamp: hoursAgo(30), like_count: 40, comments_count: 1 }] }];
+  if (p === '/ig1') return [200, { followers_count: 1234 }];
   if (p === '/m1/insights') return [200, { data: [{ name: 'views', values: [{ value: 900 }] }, { name: 'reach', values: [{ value: 700 }] }, { name: 'shares', values: [{ value: 5 }] }, { name: 'saved', values: [{ value: 7 }] }] }];
   if (p === '/m1/comments') return [200, { data: [{ id: 'c1', text: 'Quel filament ? <b>merci</b>', username: 'lea', timestamp: hoursAgo(3) }] }];
   if (p === '/me/conversations') return [200, { data: [

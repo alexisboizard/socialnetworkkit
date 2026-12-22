@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import sharp from 'sharp';
+import { calls, overrides } from './setup.ts';
+
+process.env.INSTAGRAM_LOGIN_CONFIG_ID = '42';
+// Tout doit passer par l'API Facebook : une adresse Instagram injoignable le prouve.
+process.env.INSTAGRAM_GRAPH_URL = process.env.INSTAGRAM_API_URL = 'http://127.0.0.1:1';
+
+const accounts = await import('../src/accounts.ts');
+const posts = await import('../src/posts.ts');
+const inbox = await import('../src/inbox.ts');
+const media = await import('../src/media.ts');
+const { all } = await import('../src/db.ts');
+const { decrypt, sign } = await import('../src/util.ts');
+const profileId = accounts.listProfiles()[0]!.id;
+const connect = () => accounts.finishConnection('instagram', 'code', sign('connect', { platform: 'instagram', profileId }, 60));
+
+test('Instagram par la connexion Facebook : du lien de connexion à la publication', async () => {
+  const url = new URL(accounts.authorizeUrl('instagram', profileId));
+  assert.equal(url.host, 'www.facebook.com');
+  assert.equal(url.searchParams.get('config_id'), '42');
+  assert.match(url.searchParams.get('redirect_uri')!, /\/connect\/instagram\/callback$/);
+
+  assert.deepEqual(await connect(), ['atelier3d']);
+  assert.equal(decrypt(all('SELECT access_token FROM accounts')[0].access_token), 'fb-page');
+  const accountId = accounts.listAccounts()[0]!.id;
+
+  const png = media.tempPath();
+  await sharp({ create: { width: 9, height: 9, channels: 3, background: '#0a0' } }).png().toFile(png);
+  const image = await media.importFile(png, 'a.png');
+  const post = posts.createPost({ accountIds: [accountId], content: 'Test', mediaIds: [image.id] }, 't');
+  assert.equal((await posts.publishPost(post.id)).status, 'published');
+  assert.equal(calls.find((c) => c.path.endsWith('/ig1/media_publish'))!.auth, 'Bearer fb-page');
+
+  assert.deepEqual((await inbox.syncAccount(accountId)).problems, []);
+  assert.equal(inbox.listComments().length, 1);
+  assert.equal(inbox.listConversations().length, 2);
+});
+
+test('jeton court prolongé, et compte non lié à une Page expliqué', async () => {
+  let exchanged = false;
+  overrides.push({ match: /GET .*oauth\/access_token/, reply: (c) => {
+    if (c.query.get('grant_type') === 'fb_exchange_token') { exchanged = true; return [200, { access_token: 'long' }]; }
+    return [200, { access_token: 'court', expires_in: 3600 }];
+  } });
+  await connect();
+  assert.ok(exchanged);
+  overrides.push({ match: /me\/accounts/, reply: () => [200, { data: [] }] });
+  await assert.rejects(connect(), /lié à une Page Facebook/);
+});

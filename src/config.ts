@@ -27,7 +27,12 @@ export const config = {
   syncMinutes: Number(env.SYNC_MINUTES ?? 30),
   trustProxy: Number(env.TRUST_PROXY ?? 1),
   graphVersion: env.META_GRAPH_VERSION ?? 'v27.0',
-  instagram: { id: env.INSTAGRAM_APP_ID ?? '', secret: env.INSTAGRAM_APP_SECRET ?? '' },
+  instagram: {
+    id: env.INSTAGRAM_APP_ID ?? '',
+    secret: env.INSTAGRAM_APP_SECRET ?? '',
+    /** Présent : Instagram passe par la connexion Facebook, avec les identifiants de l'application Meta. */
+    loginConfigId: env.INSTAGRAM_LOGIN_CONFIG_ID ?? '',
+  },
   facebook: {
     id: env.FACEBOOK_APP_ID ?? '',
     secret: env.FACEBOOK_APP_SECRET ?? '',
