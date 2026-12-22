@@ -20,7 +20,9 @@ docker compose --profile https up -d --build
 
 Caddy obtient le certificat https tout seul. Ouvre ensuite `PUBLIC_URL`.
 
-**Un serveur web tourne déjà sur les ports 80 et 443 ?** Lance `docker compose up -d --build`, sans le profil `https`, et fais pointer ton domaine vers `127.0.0.1:3000`. Exemple pour Nginx, à compléter avec `certbot --nginx -d social.example.com` :
+**Avec Nginx Proxy Manager dans Docker** : ajoute à `.env` les lignes `COMPOSE_FILE=compose.yaml:compose.npm.yaml` et `PROXY_NETWORK=` suivie du réseau Docker de Nginx Proxy Manager, puis lance `docker compose up -d --build`. Crée ensuite un Proxy Host vers `http`, `socialkit`, port `3000`, avec un certificat SSL et « Force SSL ». Laisse « Block Common Exploits » et les Access Lists désactivés : ils peuvent bloquer les réseaux et les assistants.
+
+**Un autre serveur web tourne déjà sur les ports 80 et 443 ?** Lance `docker compose up -d --build`, sans le profil `https`, et fais pointer ton domaine vers `127.0.0.1:3000`. Exemple pour Nginx, à compléter avec `certbot --nginx -d social.example.com` :
 
 ```nginx
 server {
