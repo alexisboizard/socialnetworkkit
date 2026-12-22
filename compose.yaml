@@ -1,23 +1,20 @@
 services:
-  app:
+  # Nginx Proxy Manager joint l'application par ce nom : http, socialkit, port 3000.
+  socialkit:
     build: .
     env_file: .env
     environment:
       PORT: 3000
-    # Joignable depuis le serveur seulement : le reverse proxy s'occupe d'Internet.
-    ports: ["127.0.0.1:${APP_PORT:-3000}:3000"]
     volumes: [data:/data]
     restart: unless-stopped
     # Laisse finir une vidéo en cours d'envoi avant de s'arrêter.
     stop_grace_period: 5m
-  # Seulement si aucun serveur web n'occupe déjà les ports 80 et 443 : docker compose --profile https up -d
-  caddy:
-    profiles: [https]
-    image: caddy:2
-    command: caddy reverse-proxy --from ${PUBLIC_URL} --to app:3000
-    ports: ["80:80", "443:443"]
-    volumes: [caddy:/data]
-    restart: unless-stopped
+
+networks:
+  # Réseau Docker de Nginx Proxy Manager, qui doit déjà exister.
+  default:
+    external: true
+    name: ${PROXY_NETWORK:-npm_default}
+
 volumes:
   data:
-  caddy:
