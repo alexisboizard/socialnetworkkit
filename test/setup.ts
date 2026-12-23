@@ -55,7 +55,9 @@ const fake = createServer((req, res) => {
     calls.push(c);
     const custom = overrides.find((o) => o.match.test(`${c.method} ${c.path}`))?.reply(c);
     if (custom === 'cut') return void req.socket.destroy();
-    const [status, json] = custom ?? answer(c);
+    // Comme le vrai TikTok : aucun paramètre accepté après le type du formulaire.
+    const malformed = url.pathname === '/v2/oauth/token/' && type !== 'application/x-www-form-urlencoded';
+    const [status, json] = custom ?? (malformed ? [400, { error: 'invalid_request', error_description: 'The request parameters are malformed.' }] : answer(c));
     res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(json));
   });
 });

@@ -19,6 +19,8 @@ export async function call<T = any>(network: string, url: string, options: CallO
   const headers: Record<string, string> = {};
   if (options.token) headers.authorization = `Bearer ${options.token}`;
   if (options.json !== undefined) headers['content-type'] = 'application/json; charset=UTF-8';
+  // Écrit à la main : fetch ajouterait « ;charset=UTF-8 », que TikTok refuse sur ses jetons.
+  if (options.form) headers['content-type'] = 'application/x-www-form-urlencoded';
 
   let response: Response;
   let body: any;
@@ -26,7 +28,7 @@ export async function call<T = any>(network: string, url: string, options: CallO
     response = await fetch(target, {
       method: options.method ?? (options.json !== undefined || options.form ? 'POST' : 'GET'),
       headers,
-      body: options.json !== undefined ? JSON.stringify(options.json) : options.form ? new URLSearchParams(options.form) : undefined,
+      body: options.json !== undefined ? JSON.stringify(options.json) : options.form ? new URLSearchParams(options.form).toString() : undefined,
       signal: AbortSignal.timeout(60_000),
     });
     body = await response.json().catch(() => null);
