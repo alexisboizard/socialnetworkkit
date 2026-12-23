@@ -15,7 +15,7 @@ import * as inbox from './inbox.ts';
 import { createMcpServer, postFields, SCOPES } from './mcp.ts';
 import * as media from './media.ts';
 import * as oauth from './oauth.ts';
-import { consentPage, loginPage, messagePage, privacyPage, uploadPage } from './pages.ts';
+import { consentPage, loginPage, messagePage, privacyPage, termsPage, uploadPage } from './pages.ts';
 import * as posts from './posts.ts';
 import { safeEqual, sha256, sign, verify } from './util.ts';
 
@@ -73,6 +73,7 @@ app.use((req, res, next) => {
 
 app.get('/healthz', (_req, res) => { get('SELECT 1'); res.json({ ok: true }); });
 app.get('/privacy', (_req, res) => { res.type('html').send(privacyPage()); });
+app.get('/terms', (_req, res) => { res.type('html').send(termsPage()); });
 app.use('/media', express.static(config.mediaDir, { dotfiles: 'ignore', index: false, maxAge: '1y', immutable: true }));
 // Fichier de vérification de domaine fourni par TikTok (ou Meta).
 app.use(express.static(join(config.dataDir, 'verification'), { index: false }));

@@ -128,3 +128,5 @@ dialog .search { flex-wrap: nowrap; }
   .week { grid-template-columns: 1fr; }
   .day { min-height: 0; }
 }
+
+.legal { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; font-size: .9rem; }

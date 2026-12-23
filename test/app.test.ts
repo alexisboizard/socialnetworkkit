@@ -169,7 +169,9 @@ test('tableau de bord : fermé sans session, écritures d’un autre site refus�
   assert.equal((await fetch(`${site}/api/overview`, { headers: { cookie } })).status, 200);
   const evil = await fetch(`${site}/api/profiles`, { method: 'POST', headers: { cookie, origin: 'https://evil.example', 'content-type': 'application/json' }, body: '{"name":"x"}' });
   assert.equal(evil.status, 403);
-  for (const path of ['/style.css', '/app.js', '/fonts/text.woff2', '/fonts/display.woff2', '/privacy']) assert.equal((await fetch(site + path)).status, 200, path);
+  for (const path of ['/style.css', '/app.js', '/fonts/text.woff2', '/fonts/display.woff2', '/privacy', '/terms']) assert.equal((await fetch(site + path)).status, 200, path);
+  const home = await (await fetch(site)).text();
+  assert.ok(home.includes('href="/privacy"') && home.includes('href="/terms"'));
   assert.equal((await fetch(image.url)).headers.get('content-type'), 'image/jpeg');
 });
 
