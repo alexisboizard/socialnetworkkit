@@ -14,6 +14,8 @@ export interface PostOptions {
   firstComment?: string;
   /** Instagram : publier en story (un seul média, sans légende). */
   instagramStory?: boolean;
+  /** Instagram : musique ou son ajouté à un reel, volumes de 1 à 100. */
+  instagramAudio?: { audioId: string; title?: string; audioVolume?: number; videoVolume?: number };
   /** TikTok : visibilité, à choisir parmi celles que TikTok autorise pour ce compte. */
   tiktokPrivacy?: 'PUBLIC_TO_EVERYONE' | 'MUTUAL_FOLLOW_FRIENDS' | 'FOLLOWER_OF_CREATOR' | 'SELF_ONLY';
   /** TikTok : déposer dans l'app comme brouillon à terminer à la main. */
@@ -25,6 +27,11 @@ export interface PostOptions {
   /** TikTok : le post fait la promotion d'une autre marque (partenariat rémunéré). */
   tiktokPaidPartnership?: boolean;
 }
+
+/** Options reçues de l'extérieur : null efface un réglage, absent le laisse tel quel. */
+export type PostOptionsInput = { [K in keyof PostOptions]?: PostOptions[K] | null };
+
+export interface AudioTrack { audioId: string; title: string; artist: string | null; durationSeconds: number; previewUrl: string | null }
 
 export interface PublishInput { content: string; media: PublishMedia[]; options: PostOptions }
 export interface PublishResult { externalId?: string; url?: string; message?: string }
@@ -53,6 +60,8 @@ export interface Provider {
   publish(session: Session, input: PublishInput): Promise<PublishResult>;
   followers(session: Session): Promise<number | undefined>;
   posts(session: Session): Promise<RemotePost[]>;
+  /** Musiques ou sons à ajouter à une vidéo ; sans recherche, les tendances. */
+  searchAudio?(session: Session, query: string | undefined, type: 'music' | 'original_sound'): Promise<AudioTrack[]>;
   comments?(session: Session, postId: string): Promise<RemoteComment[]>;
   replyToComment?(session: Session, commentId: string, text: string): Promise<string>;
   hideComment?(session: Session, commentId: string, hidden: boolean): Promise<void>;

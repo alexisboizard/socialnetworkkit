@@ -106,6 +106,11 @@ dialog form { padding: 1.5rem; display: grid; gap: 1.3rem; }
 .picker img, .picker video { width: 100%; height: 100%; object-fit: cover; }
 .picker button[aria-pressed=true] { border: 3px solid var(--ink); }
 .picker button b { position: absolute; top: 4px; left: 4px; background: var(--filament); border-radius: 4px; padding: 0 .4rem; font-size: .85rem; }
+dialog .search { flex-wrap: nowrap; }
+.tracks { display: grid; gap: .8rem; max-height: 18rem; overflow: auto; }
+.tracks > div { display: grid; gap: .3rem; }
+.tracks .row { justify-content: space-between; flex-wrap: nowrap; }
+.tracks audio { width: 100%; height: 2.4rem; }
 .actions { position: sticky; bottom: 0; background: var(--sheet); padding-block: .8rem; border-top: 1.5px solid var(--line); }
 #toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: .7rem 1.1rem; border-radius: 6px; max-width: min(34rem, 92vw); z-index: 5; }
 #toast:empty { display: none; }

@@ -40,6 +40,7 @@ export function listAccounts() {
     followers: a.followers, needsReconnect: Boolean(a.needs_reconnect), lastSyncAt: a.last_sync_at, lastSyncError: a.last_sync_error,
     supports: {
       posts: true, stats: true, comments: Boolean(providers[a.platform].comments), messages: Boolean(providers[a.platform].conversations),
+      audio: Boolean(providers[a.platform].searchAudio),
     },
   }));
 }
@@ -127,4 +128,11 @@ export async function withAccount<T>(accountId: string, work: (provider: Provide
 export function tiktokOptions(accountId: string) {
   if (requireAccount(accountId).platform !== 'tiktok') throw new UserError("Ce compte n'est pas un compte TikTok.");
   return withAccount(accountId, (_p, session) => tiktokCreatorInfo(session));
+}
+
+export function searchAudio(accountId: string, query?: string, type: 'music' | 'original_sound' = 'music') {
+  return withAccount(accountId, (provider, session) => {
+    if (!provider.searchAudio) throw new UserError("La recherche de musique n'est disponible que pour Instagram connecté par Facebook.");
+    return provider.searchAudio(session, query?.trim(), type);
+  });
 }

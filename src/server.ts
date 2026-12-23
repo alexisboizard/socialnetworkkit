@@ -64,7 +64,7 @@ app.disable('x-powered-by');
 app.use((req, res, next) => {
   res.set({
     'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
-    'Content-Security-Policy': "default-src 'self'; img-src 'self' https: blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'",
+    'Content-Security-Policy': "default-src 'self'; img-src 'self' https: blob:; media-src 'self' blob: https:; frame-ancestors 'none'; base-uri 'none'",
   });
   if (secure) res.set('Strict-Transport-Security', 'max-age=31536000');
   res.locals.signedIn = signedIn(req);
@@ -160,6 +160,7 @@ api.post('/profiles', (req, res) => { res.json(accounts.createProfile(z.object({
 api.delete('/accounts/:id', (req, res) => { accounts.disconnectAccount(id(req)); res.json({}); });
 api.post('/accounts/:id/sync', async (req, res) => { res.json(await inbox.syncAccount(id(req))); });
 api.get('/accounts/:id/tiktok', async (req, res) => { res.json(await accounts.tiktokOptions(id(req))); });
+api.get('/accounts/:id/audio', async (req, res) => { res.json(await accounts.searchAudio(id(req), z.string().max(100).optional().parse(req.query.q))); });
 api.get('/accounts/:id/best-times', (req, res) => { res.json(inbox.bestTimes(id(req))); });
 
 api.get('/posts', (req, res) => {

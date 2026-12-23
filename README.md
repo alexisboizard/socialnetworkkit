@@ -5,6 +5,7 @@ Une plateforme auto-hébergée pour gérer Instagram, Facebook et TikTok au mêm
 | | Instagram | Facebook (Pages) | TikTok |
 |---|---|---|---|
 | Publier et programmer | images, reels, carrousels, stories | texte, images, vidéo | vidéo, photos, brouillon dans l'app |
+| Musique ajoutée au reel | oui, avec la connexion par Facebook | non | dans l'app, sur un brouillon |
 | Statistiques | oui | oui | oui |
 | Commentaires | lire, répondre, masquer | lire, répondre, masquer | non proposé par l'API |
 | Messages privés | oui, sous 24 h | oui, sous 24 h | non proposé par l'API |

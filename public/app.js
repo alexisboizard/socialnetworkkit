@@ -130,6 +130,31 @@ async function openEditor(post = null, date = null) {
   const error = h('p', { className: 'error', role: 'alert' });
 
   const commentField = h('label', {}, 'Premier commentaire (Instagram et Facebook)', comment);
+  let audio = o.instagramAudio ?? null;
+  const audioQuery = h('input', { type: 'search', maxLength: 100, 'aria-label': 'Chercher une musique', placeholder: 'Titre, artiste ou ambiance. Vide : tendances', disabled: !editable,
+    onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); audioSearch.click(); } } });
+  const audioResults = h('div', { className: 'tracks' });
+  const audioChosen = h('div', { className: 'row' });
+  function drawAudio() {
+    audioChosen.replaceChildren(audio ? h('strong', {}, audio.title ?? 'Musique choisie') : h('span', { className: 'soft' }, 'Aucune musique ajoutée.'),
+      ...(audio && editable ? [h('button', { type: 'button', className: 'quiet danger', onclick: () => { audio = null; drawAudio(); } }, 'Retirer')] : []));
+  }
+  drawAudio();
+  const audioSearch = action('Chercher', async () => {
+    const account = overview.accounts.find((a) => chosen.has(a.id) && a.supports.audio);
+    const found = await api(`/accounts/${account.id}/audio?q=${encodeURIComponent(audioQuery.value)}`);
+    audioResults.replaceChildren(...(found.length ? found.map((x) => {
+      const title = [x.title, x.artist].filter(Boolean).join(', ');
+      return h('div', {}, h('div', { className: 'row' }, h('span', {}, `${title} (${Math.floor(x.durationSeconds / 60)} min ${String(x.durationSeconds % 60).padStart(2, '0')})`),
+        h('button', { type: 'button', onclick: () => { audio = { audioId: x.audioId, title: title.slice(0, 200) }; audioResults.replaceChildren(); drawAudio(); } }, 'Choisir')),
+      /^https:/.test(x.previewUrl ?? '') && (x.previewUrl.includes('instagram.com/') ? webLink(x.previewUrl, 'Écouter sur Instagram') : h('audio', { src: x.previewUrl, controls: true, preload: 'none' })));
+    }) : [h('p', { className: 'soft' }, 'Aucun résultat. Essaie un autre mot.')]));
+  });
+  const audioField = h('fieldset', {}, h('legend', {}, 'Musique du reel Instagram'), audioChosen, editable && h('div', { className: 'row search' }, audioQuery, audioSearch), audioResults);
+  const canHaveAudio = () => overview.accounts.some((a) => chosen.has(a.id) && a.supports.audio) && !story.checked
+    && picked.length === 1 && library.find((m) => m.id === picked[0])?.type === 'video';
+  const showAudio = () => { audioField.hidden = !canHaveAudio(); };
+  story.addEventListener('change', showAudio);
   const storyField = h('label', { className: 'choice' }, story, 'Publier en story sur Instagram, sans légende');
   const tiktokFields = h('fieldset', {}, h('legend', {}, 'TikTok'), h('label', {}, 'Qui peut voir la vidéo', privacy),
     h('label', { className: 'choice' }, draftBox, "Déposer en brouillon dans l'app TikTok"),
@@ -140,6 +165,7 @@ async function openEditor(post = null, date = null) {
     count();
     commentField.hidden = !has('instagram') && !has('facebook');
     aiField.hidden = !has('instagram') && !has('tiktok');
+    showAudio();
     storyField.hidden = !has('instagram');
     tiktokFields.hidden = !has('tiktok');
     const account = overview.accounts.find((a) => chosen.has(a.id) && a.platform === 'tiktok');
@@ -151,6 +177,7 @@ async function openEditor(post = null, date = null) {
 
   const picker = h('div', { className: 'picker' });
   function drawPicker() {
+    showAudio();
     picker.replaceChildren(...library.map((m) => {
       const rank = picked.indexOf(m.id);
       return h('button', {
@@ -164,7 +191,7 @@ async function openEditor(post = null, date = null) {
 
   const body = () => ({
     accountIds: [...chosen], content: content.value, mediaIds: picked, profileId: post?.profileId ?? overview.profiles[0].id,
-    options: { firstComment: comment.value.trim() || undefined, instagramStory: story.checked, tiktokDraft: draftBox.checked, aiGenerated: ai.checked, tiktokOwnBrand: own.checked, tiktokPaidPartnership: paid.checked, tiktokPrivacy: privacy.value || undefined },
+    options: { firstComment: comment.value.trim() || null, instagramAudio: canHaveAudio() ? audio : null, instagramStory: story.checked, tiktokDraft: draftBox.checked, aiGenerated: ai.checked, tiktokOwnBrand: own.checked, tiktokPaidPartnership: paid.checked, tiktokPrivacy: privacy.value || null },
   });
   const save = (scheduledFor) => (post ? api(`/posts/${post.id}`, 'PATCH', { ...body(), scheduledFor }) : api('/posts', 'POST', { ...body(), scheduledFor }));
   const attempt = (work, message) => async () => {
@@ -201,7 +228,7 @@ async function openEditor(post = null, date = null) {
         h('span', {}, net(a.platform), `${LABELS[a.platform]}, ${a.username}`, a.needsReconnect && ' (à reconnecter)'))) : h('p', { className: 'soft' }, 'Aucun compte connecté.')),
     h('label', {}, 'Légende', content, counter),
     h('fieldset', {}, h('legend', {}, 'Images et vidéos'), library.length > 0 && picker, editable && file),
-    storyField, aiField, commentField, tiktokFields,
+    audioField, storyField, aiField, commentField, tiktokFields,
     editable && h('label', {}, 'Date et heure', schedule),
     error,
     h('div', { className: 'row actions' }, buttons,

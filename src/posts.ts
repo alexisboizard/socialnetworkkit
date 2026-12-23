@@ -3,7 +3,7 @@ import { all, get, run, tx } from './db.ts';
 import { UncertainError, UserError } from './errors.ts';
 import { mediaForPost, publishMediaForPost, requireMedia } from './media.ts';
 import { providers } from './providers/index.ts';
-import type { PlatformName, PostOptions } from './providers/types.ts';
+import type { PlatformName, PostOptions, PostOptionsInput } from './providers/types.ts';
 import { newId, now, parseDate, waitAtMost } from './util.ts';
 
 type PostStatus = 'draft' | 'scheduled' | 'publishing' | 'published' | 'partial' | 'failed';
@@ -11,8 +11,10 @@ interface PostRow { id: string; profile_id: string; content: string; status: Pos
 interface TargetRow { id: string; post_id: string; account_id: string; status: string; external_id: string | null; url: string | null; message: string | null }
 
 export interface PostInput {
-  accountIds?: string[]; content?: string; mediaIds?: string[]; scheduledFor?: string | null; options?: PostOptions;
+  accountIds?: string[]; content?: string; mediaIds?: string[]; scheduledFor?: string | null; options?: PostOptionsInput;
 }
+
+const withoutNulls = (options: PostOptionsInput) => Object.fromEntries(Object.entries(options).filter(([, v]) => v !== null)) as PostOptions;
 
 /** Au-delà de ce retard (serveur éteint), un post programmé n'est plus envoyé tout seul. */
 const MAX_LATE_MS = 2 * 3600_000;
@@ -78,7 +80,8 @@ export function createPost(input: PostInput & { profileId?: string }, source: st
   const profileId = [...profiles][0] ?? input.profileId;
   if (!profileId) throw new UserError('Indique au moins un compte ou un profil.');
   requireProfile(profileId);
-  const { content = '', mediaIds = [], options = {} } = input;
+  const { content = '', mediaIds = [] } = input;
+  const options = withoutNulls(input.options ?? {});
   requireMedia(mediaIds);
   const scheduled = input.scheduledFor ? futureDate(input.scheduledFor) : null;
   if (scheduled) assertReady(accountIds, content, mediaIds, options);
@@ -100,7 +103,7 @@ export function updatePost(id: string, input: PostInput) {
   if (accountIds.some((a) => requireAccount(a).profile_id !== post.profile_id)) throw new UserError("Ce compte appartient à un autre profil que le post.");
   const content = input.content ?? post.content;
   const mediaIds = input.mediaIds ?? current.media.map((m) => m.id);
-  const options = { ...current.options, ...input.options };
+  const options = withoutNulls({ ...current.options, ...input.options });
   requireMedia(mediaIds);
   const keepsDate = input.scheduledFor === undefined && post.status === 'scheduled';
   const scheduled = input.scheduledFor ? futureDate(input.scheduledFor) : keepsDate ? post.scheduled_at : null;

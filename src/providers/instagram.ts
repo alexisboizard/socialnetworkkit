@@ -118,6 +118,10 @@ export const instagram: Provider = {
   validate({ content, media, options }) {
     if (!media.length) throw new UserError('Instagram exige au moins une image ou une vidéo.');
     if (options.instagramStory && media.length > 1) throw new UserError('Une story Instagram contient un seul média.');
+    if (options.instagramAudio) {
+      if (!viaFacebook) throw new UserError("L'ajout de musique demande la connexion Instagram par Facebook (voir README).");
+      if (options.instagramStory || media.length !== 1 || media[0]!.type !== 'video') throw new UserError("Instagram n'accepte l'ajout de musique que sur un reel : une seule vidéo, hors story.");
+    }
     if (media.length > 20) throw new UserError('Instagram accepte 20 médias au maximum.');
     if (content.length > 2200) throw new UserError('La légende Instagram est limitée à 2200 caractères.');
     if ((content.match(/#[\p{L}\p{N}_]+/gu) ?? []).length > 30) throw new UserError('Instagram accepte 30 hashtags au maximum.');
@@ -130,7 +134,11 @@ export const instagram: Provider = {
       container = await createContainer(s, { media_type: 'STORIES', ...label, ...mediaParam(media[0]!) });
     } else if (media.length === 1) {
       const only = media[0]!;
-      container = await createContainer(s, { caption: content, ...label, ...mediaParam(only), ...(only.type === 'video' ? { media_type: 'REELS' } : {}) });
+      const audio = options.instagramAudio;
+      container = await createContainer(s, {
+        caption: content, ...label, ...mediaParam(only), ...(only.type === 'video' ? { media_type: 'REELS' } : {}),
+        ...(audio ? { audio_configuration: JSON.stringify({ audio_id: audio.audioId, audio_volume: audio.audioVolume ?? 100, video_volume: audio.videoVolume ?? 100 }) } : {}),
+      });
     } else {
       const children: string[] = [];
       for (const m of media) {
@@ -174,6 +182,16 @@ export const instagram: Provider = {
     }
     return posts;
   },
+
+  searchAudio: viaFacebook ? async (s, query, type) => {
+    const { audio } = await call(NET, graph('ig_audio'), {
+      query: { audio_type: type, user_id: s.externalId, search_query: query || undefined }, token: s.token,
+    });
+    return (audio ?? []).map((a: any) => ({
+      audioId: String(a.audio_id), title: a.title ?? 'Sans titre', artist: a.display_artist ?? a.ig_username ?? null,
+      durationSeconds: Math.round((a.duration_in_ms ?? 0) / 1000), previewUrl: a.download_url || a.on_platform_audio_preview_link || null,
+    }));
+  } : undefined,
 
   async comments(s, postId) {
     const { data } = await call(NET, graph(`${postId}/comments`), {

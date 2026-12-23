@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import sharp from 'sharp';
 import { calls, overrides } from './setup.ts';
@@ -36,6 +37,25 @@ test('Instagram par la connexion Facebook : du lien de connexion à la publicati
   assert.deepEqual((await inbox.syncAccount(accountId)).problems, []);
   assert.equal(inbox.listComments().length, 1);
   assert.equal(inbox.listConversations().length, 2);
+});
+
+test('musique : recherche, publication avec le son choisi, refus hors reel', async () => {
+  const accountId = accounts.listAccounts()[0]!.id;
+  const [track] = await accounts.searchAudio(accountId, 'calme');
+  assert.deepEqual(track, { audioId: '587', title: 'calme', artist: 'Shuba', durationSeconds: 154, previewUrl: 'https://cdn.example/a.mp3' });
+  assert.equal(calls.find((c) => c.path.endsWith('/ig_audio'))!.query.get('user_id'), 'ig1');
+
+  const file = media.tempPath();
+  await writeFile(file, Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(50)]));
+  const video = await media.importFile(file, 'reel.mp4');
+  const post = posts.createPost({ accountIds: [accountId], content: 'Reel', mediaIds: [video.id], options: { instagramAudio: { audioId: '587' }, firstComment: 'x' } }, 't');
+  assert.deepEqual(posts.updatePost(post.id, { options: { firstComment: null } }).options, { instagramAudio: { audioId: '587' } });
+  assert.equal((await posts.publishPost(post.id)).status, 'published');
+  const sent = calls.findLast((c) => c.method === 'POST' && c.path.endsWith('/ig1/media'))!.body;
+  assert.deepEqual(JSON.parse(sent.audio_configuration), { audio_id: '587', audio_volume: 100, video_volume: 100 });
+
+  const photo = posts.createPost({ accountIds: [accountId], content: 'P', mediaIds: [media.listMedia().find((m) => m.type === 'image')!.id], options: { instagramAudio: { audioId: '587' } } }, 't');
+  await assert.rejects(posts.publishPost(photo.id), /que sur un reel/);
 });
 
 test('jeton court prolongé', async () => {
