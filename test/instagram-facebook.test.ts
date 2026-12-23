@@ -42,7 +42,7 @@ test('Instagram par la connexion Facebook : du lien de connexion à la publicati
 test('musique : recherche, publication avec le son choisi, refus hors reel', async () => {
   const accountId = accounts.listAccounts()[0]!.id;
   const [track] = await accounts.searchAudio(accountId, 'calme');
-  assert.deepEqual(track, { audioId: '587', title: 'calme', artist: 'Shuba', durationSeconds: 154, previewUrl: 'https://cdn.example/a.mp3' });
+  assert.deepEqual(track, { audioId: '587', title: 'calme', artist: 'Shuba', durationSeconds: 154, previewUrl: 'https://cdn.example/a.mp3', adsEligible: null });
   assert.equal(calls.find((c) => c.path.endsWith('/ig_audio'))!.query.get('user_id'), 'ig1');
 
   const file = media.tempPath();

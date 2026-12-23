@@ -190,6 +190,7 @@ export const instagram: Provider = {
     return (audio ?? []).map((a: any) => ({
       audioId: String(a.audio_id), title: a.title ?? 'Sans titre', artist: a.display_artist ?? a.ig_username ?? null,
       durationSeconds: Math.round((a.duration_in_ms ?? 0) / 1000), previewUrl: a.download_url || a.on_platform_audio_preview_link || null,
+      adsEligible: a.is_ads_eligible ?? null,
     }));
   } : undefined,
 

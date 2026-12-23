@@ -31,7 +31,7 @@ export interface PostOptions {
 /** Options reçues de l'extérieur : null efface un réglage, absent le laisse tel quel. */
 export type PostOptionsInput = { [K in keyof PostOptions]?: PostOptions[K] | null };
 
-export interface AudioTrack { audioId: string; title: string; artist: string | null; durationSeconds: number; previewUrl: string | null }
+export interface AudioTrack { audioId: string; title: string; artist: string | null; durationSeconds: number; previewUrl: string | null; adsEligible: boolean | null }
 
 export interface PublishInput { content: string; media: PublishMedia[]; options: PostOptions }
 export interface PublishResult { externalId?: string; url?: string; message?: string }

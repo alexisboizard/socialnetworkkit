@@ -137,11 +137,15 @@ const requireUploadLink = (req: Request, _res: Response, next: NextFunction) => 
 };
 app.get('/upload/:token', requireUploadLink, (_req, res) => { res.type('html').send(uploadPage()); });
 app.post('/upload/:token', requireUploadLink, upload, async (req, res) => {
+  // Un navigateur demande du HTML ; un assistant qui envoie avec curl reçoit les identifiants.
+  const browser = Boolean(req.get('accept')?.includes('text/html'));
   try {
     const added = await importUploads(req);
+    if (!browser) return void res.json(added);
     res.type('html').send(uploadPage(added.length > 1 ? `${added.length} fichiers reçus.` : 'Fichier reçu.'));
   } catch (error) {
     if (!(error instanceof UserError)) throw error;
+    if (!browser) return void res.status(error.status).json({ error: error.message });
     res.status(error.status).type('html').send(uploadPage(undefined, error.message));
   }
 });

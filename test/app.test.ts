@@ -213,6 +213,21 @@ test('MCP : OAuth complet, outils, renouvellement et retrait', async () => {
   const created = JSON.parse((await callTool('create_post', { accountIds: [who.accounts.find((a: any) => a.platform === 'facebook').id], content: 'Par une IA' })).text);
   assert.equal(created.source, 'Claude');
   assert.equal(created.status, 'draft');
+  const link = JSON.parse((await callTool('create_upload_link')).text);
+  const video = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(50)]);
+  const send = (accept: string, content: Buffer) => {
+    const form = new FormData();
+    form.append('files', new Blob([new Uint8Array(content)]), 'reel.mp4');
+    return fetch(link.url, { method: 'POST', body: form, headers: { accept } });
+  };
+  const [sent] = await (await send('*/*', video)).json() as any[];
+  assert.equal(sent.type, 'video');
+  assert.ok(JSON.parse((await callTool('list_media')).text).some((m: any) => m.id === sent.id));
+  assert.match(await (await send('text/html', video)).text(), /Fichier reçu/);
+  const bad = await send('*/*', Buffer.from('rien'));
+  assert.equal(bad.status, 400);
+  assert.match((await bad.json() as any).error, /Format non reconnu/);
+
   const refused = await callTool('get_post', { postId: 'rien' });
   assert.ok(refused.error && refused.text.includes('Post inconnu'));
 
