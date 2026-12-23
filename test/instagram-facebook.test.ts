@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { calls, overrides } from './setup.ts';
 
 process.env.INSTAGRAM_LOGIN_CONFIG_ID = '42';
+process.env.FACEBOOK_LOGIN_CONFIG_ID = '43';
 // Tout doit passer par l'API Facebook : une adresse Instagram injoignable le prouve.
 process.env.INSTAGRAM_GRAPH_URL = process.env.INSTAGRAM_API_URL = 'http://127.0.0.1:1';
 
@@ -89,4 +90,26 @@ test('Page absente de la liste mais autorisée : retrouvée grâce au jeton', as
   overrides.push({ match: /debug_token/, reply: () => [200, { data: { scopes: [], granular_scopes: [{ scope: 'pages_show_list', target_ids: ['page9'] }, { scope: 'instagram_basic', target_ids: ['ig1'] }] } }] });
   overrides.push({ match: /\/page9$/, reply: () => [200, { id: 'page9', name: 'P', access_token: 'fb-page', instagram_business_account: { id: 'ig1', username: 'atelier3d' } }] });
   assert.deepEqual(await connect(), ['atelier3d']);
+});
+
+test('Page Facebook : configuration dédiée, Page oubliée retrouvée, autorisation manquante expliquée', async () => {
+  const url = new URL(accounts.authorizeUrl('facebook', profileId));
+  assert.equal(url.searchParams.get('config_id'), '43');
+  assert.equal(url.searchParams.get('override_default_response_type'), 'true');
+  assert.equal(url.searchParams.get('scope'), null);
+
+  const link = () => accounts.finishConnection('facebook', 'code', sign('connect', { platform: 'facebook', profileId }, 60));
+  const token = (scopes: string[], target_ids: string[]) => {
+    overrides.length = 0;
+    overrides.push({ match: /me\/accounts/, reply: () => [200, { data: [] }] });
+    overrides.push({ match: /debug_token/, reply: () => [200, { data: { scopes, granular_scopes: [{ scope: 'pages_show_list', target_ids }] } }] });
+    overrides.push({ match: /\/page7$/, reply: () => [200, { id: 'page7', name: 'Atelier', access_token: 'jeton-page7' }] });
+  };
+  token(['pages_show_list', 'pages_read_engagement'], []);
+  await assert.rejects(link(), /pas accordé ces autorisations : pages_manage_posts\./);
+  token(['pages_show_list', 'pages_read_engagement', 'pages_manage_posts'], []);
+  await assert.rejects(link(), /Aucune Page Facebook/);
+  token(['pages_show_list', 'pages_read_engagement', 'pages_manage_posts'], ['page7']);
+  assert.deepEqual(await link(), ['Atelier']);
+  overrides.length = 0;
 });

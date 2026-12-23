@@ -1,6 +1,7 @@
 import { config } from '../config.ts';
 import { UserError } from '../errors.ts';
 import { call } from './http.ts';
+import { authorizedPages, facebookDialogUrl } from './meta-login.ts';
 import type { Provider, RemotePost } from './types.ts';
 
 const NET = 'Facebook';
@@ -17,24 +18,20 @@ export const facebook: Provider = {
   configured: () => Boolean(config.facebook.id && config.facebook.secret),
 
   authorizeUrl(state, redirectUri) {
-    const params = new URLSearchParams({ client_id: config.facebook.id, redirect_uri: redirectUri, response_type: 'code', state });
-    if (config.facebook.loginConfigId) params.set('config_id', config.facebook.loginConfigId);
-    else params.set('scope', SCOPES.join(','));
-    return `https://www.facebook.com/${config.graphVersion}/dialog/oauth?${params}`;
+    const { id, loginConfigId } = config.facebook;
+    return facebookDialogUrl({ client_id: id, redirect_uri: redirectUri, state, ...(loginConfigId ? { config_id: loginConfigId } : { scope: SCOPES.join(',') }) });
   },
 
   async exchange(code, redirectUri) {
-    const app = { client_id: config.facebook.id, client_secret: config.facebook.secret };
-    const short = await call(NET, graph('oauth/access_token'), { query: { ...app, redirect_uri: redirectUri, code } });
-    const long = await call(NET, graph('oauth/access_token'), {
-      query: { ...app, grant_type: 'fb_exchange_token', fb_exchange_token: short.access_token },
+    const pages = await authorizedPages({
+      ...config.facebook, code, redirectUri, fields: 'id,name,access_token,picture{url}',
+      required: ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts'],
+      usable: (page) => Boolean(page.access_token),
+      noPage: "Aucune Page Facebook n'a été autorisée. Recommence en cochant au moins une Page.",
+      unusable: (names) => `Meta a transmis ${names}, mais sans droit de publier. Vérifie que tu as un accès complet à cette Page, puis recommence.`,
     });
-    const { data } = await call(NET, graph('me/accounts'), {
-      query: { fields: 'id,name,access_token,picture{url}', limit: 100 }, token: long.access_token,
-    });
-    if (!data?.length) throw new UserError("Aucune Page Facebook n'a été autorisée. Recommence en cochant au moins une Page.");
     // Un jeton de Page issu d'un jeton long n'a pas de date d'expiration.
-    return data.map((p: any) => ({ externalId: p.id, username: p.name, avatarUrl: p.picture?.data?.url, accessToken: p.access_token }));
+    return pages.map((p) => ({ externalId: p.id, username: p.name, avatarUrl: p.picture?.data?.url, accessToken: p.access_token }));
   },
 
   validate({ content, media }) {

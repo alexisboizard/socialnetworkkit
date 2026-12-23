@@ -2,6 +2,7 @@ import { config } from '../config.ts';
 import { UncertainError, UserError } from '../errors.ts';
 import { sleep } from '../util.ts';
 import { call } from './http.ts';
+import { authorizedPages, facebookDialogUrl } from './meta-login.ts';
 import type { ConnectedAccount, Provider, PublishMedia, RemotePost, Session } from './types.ts';
 
 const NET = 'Instagram';
@@ -19,39 +20,14 @@ const SCOPES = [
 ];
 
 async function exchangeViaFacebook(code: string, redirectUri: string): Promise<ConnectedAccount[]> {
-  const app = { client_id: config.instagram.id, client_secret: config.instagram.secret };
-  const first = await call('Meta', graph('oauth/access_token'), { query: { ...app, redirect_uri: redirectUri, code } });
-  // Selon la configuration, Meta rend un jeton court à prolonger, ou un jeton système déjà permanent.
-  const long = first.expires_in
-    ? await call('Meta', graph('oauth/access_token'), { query: { ...app, grant_type: 'fb_exchange_token', fb_exchange_token: first.access_token } })
-    : first;
-  const fields = 'id,name,access_token,instagram_business_account{id,username,profile_picture_url}';
-  const pages: any[] = (await call('Meta', graph('me/accounts'), { query: { fields, limit: 100 }, token: long.access_token })).data ?? [];
-  const isLinked = (page: any) => Boolean(page.instagram_business_account && page.access_token);
-
-  if (!pages.some(isLinked)) {
-    // me/accounts oublie parfois des Pages pourtant autorisées (portefeuille business) : le jeton, lui, les connaît.
-    const { data: token } = await call('Meta', graph('debug_token'), {
-      query: { input_token: long.access_token }, token: `${app.client_id}|${app.client_secret}`,
-    });
-    const granted: string[] = token?.scopes ?? [];
-    const pageIds = new Set<string>((token?.granular_scopes ?? [])
-      .filter((g: any) => g.scope.startsWith('pages_')).flatMap((g: any) => g.target_ids ?? []));
-    for (const id of pageIds) {
-      if (pages.some((page) => page.id === id)) continue;
-      const page = await call('Meta', graph(id), { query: { fields }, token: long.access_token }).catch(() => null);
-      if (page) pages.push(page);
-    }
-    if (!pages.some(isLinked)) {
-      const missing = ['instagram_basic', 'pages_show_list', 'pages_read_engagement'].filter((scope) => !granted.includes(scope));
-      if (missing.length) {
-        throw new UserError(`Meta n'a pas accordé ces autorisations : ${missing.join(', ')}. Ajoute-les à la configuration Facebook Login for Business, puis reconnecte-toi.`);
-      }
-      if (!pages.length) throw new UserError("Meta n'a transmis aucune Page Facebook. Recommence et, dans la fenêtre Facebook, coche la Page liée à ton compte Instagram.");
-      throw new UserError(`Meta a transmis ${pages.map((page) => `« ${page.name} »`).join(', ')}, mais sans compte Instagram lié. Lie ton compte Instagram à cette Page, puis recommence en cochant aussi le compte Instagram.`);
-    }
-  }
-  return pages.filter(isLinked).map(({ access_token, instagram_business_account: ig }: any) => ({
+  const pages = await authorizedPages({
+    ...config.instagram, code, redirectUri, fields: 'id,name,access_token,instagram_business_account{id,username,profile_picture_url}',
+    required: ['instagram_basic', 'pages_show_list', 'pages_read_engagement'],
+    usable: (page) => Boolean(page.instagram_business_account && page.access_token),
+    noPage: "Meta n'a transmis aucune Page Facebook. Recommence et, dans la fenêtre Facebook, coche la Page liée à ton compte Instagram.",
+    unusable: (names) => `Meta a transmis ${names}, mais sans compte Instagram lié. Lie ton compte Instagram à cette Page, puis recommence en cochant aussi le compte Instagram.`,
+  });
+  return pages.map(({ access_token, instagram_business_account: ig }) => ({
     externalId: String(ig.id), username: ig.username, avatarUrl: ig.profile_picture_url, accessToken: access_token,
   }));
 }
@@ -81,10 +57,7 @@ export const instagram: Provider = {
 
   authorizeUrl(state, redirectUri) {
     if (viaFacebook) {
-      return `https://www.facebook.com/${config.graphVersion}/dialog/oauth?${new URLSearchParams({
-        client_id: config.instagram.id, config_id: config.instagram.loginConfigId, redirect_uri: redirectUri,
-        response_type: 'code', override_default_response_type: 'true', state,
-      })}`;
+      return facebookDialogUrl({ client_id: config.instagram.id, config_id: config.instagram.loginConfigId, redirect_uri: redirectUri, state });
     }
     return `https://www.instagram.com/oauth/authorize?${new URLSearchParams({
       client_id: config.instagram.id, redirect_uri: redirectUri, response_type: 'code', scope: SCOPES.join(','), state,
