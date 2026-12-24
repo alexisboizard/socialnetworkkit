@@ -1,6 +1,6 @@
 import { lookup as dnsLookup } from 'node:dns';
 import { createWriteStream } from 'node:fs';
-import { open, rename, rm, stat } from 'node:fs/promises';
+import { open, readdir, rename, rm, stat } from 'node:fs/promises';
 import * as http from 'node:http';
 import * as https from 'node:https';
 import { BlockList, isIP } from 'node:net';
@@ -38,6 +38,13 @@ export function requireMedia(ids: string[]) {
 
 export const tempPath = () => join(config.mediaDir, `.${newId('tmp')}`);
 
+/** Au démarrage : fichiers à moitié reçus, laissés par un arrêt brutal. */
+export async function cleanTemp() {
+  for (const name of await readdir(config.mediaDir)) if (name.startsWith('.tmp_')) await rm(join(config.mediaDir, name), { force: true });
+}
+
+const MAX_SIDE = 2880; // le double de ce qu'affiche Instagram, et sous sa limite de 8 Mo
+
 /** Le type vient du contenu du fichier, jamais de son nom. Les images deviennent des JPEG, seul format accepté partout. */
 export async function importFile(path: string, name: string) {
   try {
@@ -54,7 +61,7 @@ export async function importFile(path: string, name: string) {
       await rename(path, join(config.mediaDir, row.file));
     } else {
       const file = `${id}.jpg`;
-      const info = await sharp(path).rotate().flatten({ background: '#fff' }).jpeg({ quality: 92 }).toFile(join(config.mediaDir, file))
+      const info = await sharp(path).rotate().resize(MAX_SIDE, MAX_SIDE, { fit: 'inside', withoutEnlargement: true }).flatten({ background: '#fff' }).jpeg({ quality: 92 }).toFile(join(config.mediaDir, file))
         .catch(() => { throw new UserError('Format non reconnu. Envoie une image (JPEG, PNG, WebP…) ou une vidéo MP4 ou MOV.'); });
       row = { file, type: 'image', mime: 'image/jpeg', width: info.width, height: info.height };
     }
@@ -108,6 +115,12 @@ async function openUrl(address: string, redirects = 0): Promise<http.IncomingMes
   return response;
 }
 
+/** Dernier morceau du chemin ; un encodage invalide est gardé tel quel. */
+export function nameFromUrl(address: string): string {
+  const name = new URL(address).pathname.split('/').pop() ?? '';
+  try { return decodeURIComponent(name); } catch { return name; }
+}
+
 export async function importUrl(address: string) {
   const response = await openUrl(address);
   const path = tempPath();
@@ -122,9 +135,11 @@ export async function importUrl(address: string) {
     await pipeline(response, limit, createWriteStream(path));
   } catch (error) {
     await rm(path, { force: true });
-    throw error;
+    if (error instanceof UserError) throw error;
+    console.error('Import', error);
+    throw new UserError('Le téléchargement a été interrompu. Réessaie.', 502);
   }
-  return importFile(path, decodeURIComponent(new URL(address).pathname.split('/').pop() ?? ''));
+  return importFile(path, nameFromUrl(address));
 }
 
 export async function deleteMedia(id: string) {

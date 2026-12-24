@@ -1,7 +1,7 @@
 import { mcpAuthRouter, getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import express, { type NextFunction, type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import multer from 'multer';
 import { dirname, join } from 'node:path';
@@ -45,6 +45,9 @@ const sameOrigin = (req: Request, res: Response, next: NextFunction) => {
   next();
 };
 
+/** Un navigateur demande du HTML ; le tableau de bord et les assistants (curl) attendent du JSON. */
+const wantsPage = (req: Request) => Boolean(req.get('accept')?.includes('text/html'));
+
 const upload = multer({
   storage: multer.diskStorage({ destination: config.mediaDir, filename: (_r, _f, done) => done(null, media.tempPath().split(/[\\/]/).pop()!) }),
   limits: { fileSize: config.maxUploadBytes, files: 35 },
@@ -84,6 +87,7 @@ app.use('/fonts/text.woff2', express.static(join(root, 'node_modules/@fontsource
 const mcpUrl = new URL(`${config.publicUrl}/mcp`);
 app.use(mcpAuthRouter({
   provider: oauth.oauthProvider, issuerUrl: new URL(config.publicUrl), resourceServerUrl: mcpUrl, scopesSupported: SCOPES, resourceName: 'Social Network Kit',
+  clientRegistrationOptions: { clientSecretExpirySeconds: 0 },
 }));
 app.post('/mcp', requireBearerAuth({ verifier: oauth.oauthProvider, requiredScopes: ['read'], resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(mcpUrl) }),
   express.json({ limit: '1mb' }), async (req, res) => {
@@ -97,7 +101,8 @@ app.all('/mcp', (_req, res) => { res.status(405).set('Allow', 'POST').json({ err
 
 // --- Pages ---
 const passwordLimit = rateLimit({ windowMs: 15 * 60_000, limit: 10, skipSuccessfulRequests: true, message: 'Trop d’essais. Réessaie dans 15 minutes.' });
-const form = express.urlencoded({ extended: false, limit: '20kb' });
+const parseForm = express.urlencoded({ extended: false, limit: '20kb' });
+const form: RequestHandler = (req, res, next) => parseForm(req, res, (error) => { req.body ??= {}; next(error); });
 const passwordOk = (req: Request) => typeof req.body.password === 'string' && safeEqual(req.body.password, config.adminPassword);
 
 app.get('/login', (req, res) => { res.type('html').send(loginPage(localPath(req.query.next))); });
@@ -138,8 +143,7 @@ const requireUploadLink = (req: Request, _res: Response, next: NextFunction) => 
 };
 app.get('/upload/:token', requireUploadLink, (_req, res) => { res.type('html').send(uploadPage()); });
 app.post('/upload/:token', requireUploadLink, upload, async (req, res) => {
-  // Un navigateur demande du HTML ; un assistant qui envoie avec curl reçoit les identifiants.
-  const browser = Boolean(req.get('accept')?.includes('text/html'));
+  const browser = wantsPage(req);
   try {
     const added = await importUploads(req);
     if (!browser) return void res.json(added);
@@ -214,6 +218,6 @@ app.use((error: any, req: Request, res: Response, _next: NextFunction) => {
   else if (error instanceof multer.MulterError) [status, message] = [413, error.code === 'LIMIT_FILE_SIZE' ? 'Fichier trop volumineux.' : error.message];
   else if (error?.status >= 400 && error.status < 500) [status, message] = [error.status, 'Requête invalide.'];
   else console.error(req.method, req.path, error);
-  if (req.path.startsWith('/api') || req.path === '/mcp') res.status(status).json({ error: message });
+  if (!wantsPage(req)) res.status(status).json({ error: message });
   else res.status(status).type('html').send(messagePage("Ça n'a pas marché", message));
 });

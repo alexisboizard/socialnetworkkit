@@ -1,10 +1,12 @@
 import { config } from './config.ts';
 import { syncAll } from './inbox.ts';
+import { cleanTemp } from './media.ts';
 import { cleanExpired } from './oauth.ts';
 import { publicationsDone, publishDue, recoverInterrupted } from './posts.ts';
 import { app } from './server.ts';
 
 recoverInterrupted();
+await cleanTemp();
 
 /** Répète une tâche sans jamais en lancer deux à la fois. */
 function every(ms: number, name: string, work: () => unknown) {

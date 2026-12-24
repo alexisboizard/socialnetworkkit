@@ -11,22 +11,31 @@ function required(name: string, minLength: number): string {
   return value;
 }
 
-const dataDir = resolve(env.DATA_DIR ?? 'data');
-const port = Number(env.PORT ?? 3000);
+/** Une ligne vide dans .env vaut « non renseigné ». */
+function number(name: string, fallback: number, min: number): number {
+  const value = Number(env[name] || fallback);
+  if (!Number.isFinite(value) || value < min) throw new Error(`${name} doit être un nombre d'au moins ${min}. Voir .env.example.`);
+  return value;
+}
+
+const dataDir = resolve(env.DATA_DIR || 'data');
+const port = number('PORT', 3000, 1);
+const publicUrl = (env.PUBLIC_URL || `http://localhost:${port}`).replace(/\/+$/, '');
+if (!/^https?:\/\/[^/]+$/.test(publicUrl) || !URL.canParse(publicUrl)) throw new Error('PUBLIC_URL doit être une adresse complète sans chemin, comme https://social.example.com.');
 
 export const config = {
   port,
   /** Adresse publique, sans barre finale. Les réseaux y téléchargent les médias. */
-  publicUrl: (env.PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/+$/, ''),
+  publicUrl,
   adminPassword: required('ADMIN_PASSWORD', 12),
   appSecret: required('APP_SECRET', 32),
   dataDir,
   mediaDir: join(dataDir, 'media'),
-  timezone: env.TIMEZONE ?? 'Europe/Paris',
-  maxUploadBytes: Number(env.MAX_UPLOAD_MB ?? 500) * 1024 * 1024,
-  syncMinutes: Number(env.SYNC_MINUTES ?? 30),
-  trustProxy: Number(env.TRUST_PROXY ?? 1),
-  graphVersion: env.META_GRAPH_VERSION ?? 'v27.0',
+  timezone: env.TIMEZONE || 'Europe/Paris',
+  maxUploadBytes: number('MAX_UPLOAD_MB', 500, 1) * 1024 * 1024,
+  syncMinutes: number('SYNC_MINUTES', 30, 1),
+  trustProxy: number('TRUST_PROXY', 1, 0),
+  graphVersion: env.META_GRAPH_VERSION || 'v27.0',
   instagram: {
     id: env.INSTAGRAM_APP_ID ?? '',
     secret: env.INSTAGRAM_APP_SECRET ?? '',
@@ -46,7 +55,7 @@ export const config = {
     facebookGraph: env.FACEBOOK_GRAPH_URL ?? 'https://graph.facebook.com',
     tiktok: env.TIKTOK_API_URL ?? 'https://open.tiktokapis.com',
   },
-  pollIntervalMs: Number(env.POLL_INTERVAL_MS ?? 5000),
+  pollIntervalMs: number('POLL_INTERVAL_MS', 5000, 1),
 };
 
 new Intl.DateTimeFormat('fr', { timeZone: config.timezone }); // échoue tôt si le fuseau est invalide

@@ -54,9 +54,9 @@ Adresse du connecteur : `PUBLIC_URL/mcp`
 - **Claude** : Paramètres, Connecteurs, Ajouter un connecteur personnalisé.
 - **Claude Code** : `claude mcp add --transport http social PUBLIC_URL/mcp`, puis `/mcp` pour s'identifier.
 - **ChatGPT et autres clients MCP** : ajoute un serveur MCP distant avec cette adresse.
+- **Client sans connexion OAuth** : crée une clé dans Connexions et envoie-la dans l'en-tête `Authorization: Bearer …`.
 
 L'assistant choisit lui-même la musique d'un reel. Il ajoute aussi des vidéos seul, depuis une URL publique ou, s'il peut lancer des commandes et joindre ton domaine, depuis ses propres fichiers. Sinon, il te donne un lien d'envoi.
-- **Client sans connexion OAuth** : crée une clé dans Connexions et envoie-la dans l'en-tête `Authorization: Bearer …`.
 
 Une page demande ton accord et te laisse choisir entre lecture seule et lecture-écriture. L'accès se retire à tout moment dans Connexions.
 
@@ -72,7 +72,7 @@ Les fichiers de la médiathèque sont accessibles à quiconque connaît leur adr
 
 ## Déployer automatiquement
 
-À chaque envoi sur `main`, GitHub Actions lance les tests puis `deploy.sh` sur le VPS. Si la nouvelle version ne démarre pas, la précédente est rétablie.
+À chaque envoi sur `main`, GitHub Actions lance les tests puis `deploy.sh` sur le VPS. Sans les secrets ci-dessous, il s'arrête après les tests. Si la nouvelle version ne démarre pas, la précédente est rétablie.
 
 Secrets à créer dans Settings, Secrets and variables, Actions :
 

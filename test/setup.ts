@@ -7,7 +7,7 @@ import { join } from 'node:path';
 export interface Call { method: string; path: string; query: URLSearchParams; body: any; auth?: string }
 export const calls: Call[] = [];
 /** Réponses imposées par un test ; la première qui correspond gagne. */
-export const overrides: { match: RegExp; reply: (c: Call) => [number, unknown] | 'cut' }[] = [];
+export const overrides: { match: RegExp; reply: (c: Call) => [number, unknown] | 'cut' | 'illisible' | 'grand identifiant' }[] = [];
 
 let base = '';
 let ids = 100;
@@ -55,6 +55,9 @@ const fake = createServer((req, res) => {
     calls.push(c);
     const custom = overrides.find((o) => o.match.test(`${c.method} ${c.path}`))?.reply(c);
     if (custom === 'cut') return void req.socket.destroy();
+    if (custom === 'illisible') return void res.writeHead(200, { 'content-type': 'application/json' }).end('{"id":');
+    // Écrit à la main : JSON.stringify ne sait pas produire un entier de 19 chiffres.
+    if (custom === 'grand identifiant') return void res.writeHead(200).end('{"data":{"status":"PUBLISH_COMPLETE","publicaly_available_post_id":[7512345678901234567]},"error":{"code":"ok"}}');
     // Comme le vrai TikTok : aucun paramètre accepté après le type du formulaire.
     const malformed = url.pathname === '/v2/oauth/token/' && type !== 'application/x-www-form-urlencoded';
     const [status, json] = custom ?? (malformed ? [400, { error: 'invalid_request', error_description: 'The request parameters are malformed.' }] : answer(c));

@@ -46,8 +46,8 @@ async function sendFile(url: string, video: PublishMedia): Promise<void> {
         headers: { 'content-type': video.mime, 'content-range': `bytes ${start}-${end - 1}/${video.bytes}` },
       }).catch(() => null);
       if (response?.ok) continue;
-      // Le dernier morceau déclenche la publication : son échec réseau est ambigu.
-      if (!response && i === total_chunk_count - 1) throw new UncertainError("L'envoi à TikTok a été coupé à la fin. Vérifie sur le compte avant de réessayer.");
+      // Le dernier morceau déclenche la publication : une coupure ou une erreur du serveur est ambiguë.
+      if ((!response || response.status >= 500) && i === total_chunk_count - 1) throw new UncertainError("L'envoi à TikTok a été coupé à la fin. Vérifie sur le compte avant de réessayer.");
       throw new UserError(`TikTok a refusé le fichier vidéo (${response?.status ?? 'connexion coupée'}).`, 502);
     }
   } finally {

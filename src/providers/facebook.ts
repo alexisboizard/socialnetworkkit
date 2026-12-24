@@ -1,5 +1,5 @@
 import { config } from '../config.ts';
-import { UserError } from '../errors.ts';
+import { UncertainError, UserError } from '../errors.ts';
 import { call } from './http.ts';
 import { authorizedPages, facebookDialogUrl } from './meta-login.ts';
 import type { Provider, RemotePost } from './types.ts';
@@ -60,6 +60,8 @@ export const facebook: Provider = {
       ({ id } = await call(NET, graph(`${s.externalId}/feed`), { form, token: s.token, commits: true }));
     }
 
+    if (!id) throw new UncertainError("Facebook n'a pas confirmé la publication. Vérifie sur la Page.");
+
     let message: string | undefined;
     if (options.firstComment) {
       await call(NET, graph(`${id}/comments`), { form: { message: options.firstComment }, token: s.token })
@@ -109,7 +111,7 @@ export const facebook: Provider = {
     });
   },
   async replyToComment(s, commentId, text) {
-    return (await call(NET, graph(`${commentId}/comments`), { form: { message: text }, token: s.token })).id;
+    return (await call(NET, graph(`${commentId}/comments`), { form: { message: text }, token: s.token, commits: true })).id;
   },
   async hideComment(s, commentId, hidden) {
     await call(NET, graph(commentId), { form: { is_hidden: String(hidden) }, token: s.token });
@@ -132,7 +134,7 @@ export const facebook: Provider = {
   },
   async sendMessage(s, contactId, text) {
     const r = await call(NET, graph(`${s.externalId}/messages`), {
-      json: { recipient: { id: contactId }, messaging_type: 'RESPONSE', message: { text } }, token: s.token,
+      json: { recipient: { id: contactId }, messaging_type: 'RESPONSE', message: { text } }, token: s.token, commits: true,
     });
     return r.message_id;
   },

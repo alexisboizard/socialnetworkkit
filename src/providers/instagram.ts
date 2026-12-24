@@ -1,5 +1,5 @@
 import { config } from '../config.ts';
-import { UncertainError, UserError } from '../errors.ts';
+import { UnavailableError, UncertainError, UserError } from '../errors.ts';
 import { sleep } from '../util.ts';
 import { call } from './http.ts';
 import { authorizedPages, facebookDialogUrl } from './meta-login.ts';
@@ -39,7 +39,10 @@ async function createContainer(s: Session, params: Record<string, string>): Prom
 
 async function waitUntilReady(s: Session, container: string): Promise<void> {
   for (let i = 0; i < 120; i++) {
-    const state = await call(NET, graph(container), { query: { fields: 'status_code,status' }, token: s.token });
+    const state = await call(NET, graph(container), { query: { fields: 'status_code,status' }, token: s.token }).catch((error) => {
+      if (error instanceof UnavailableError) return {}; // lecture ratée : on relit au tour suivant
+      throw error;
+    });
     if (state.status_code === 'FINISHED') return;
     if (state.status_code === 'ERROR' || state.status_code === 'EXPIRED') {
       throw new UserError(`Instagram a refusé le média : ${state.status ?? state.status_code}`);
@@ -181,7 +184,7 @@ export const instagram: Provider = {
     });
   },
   async replyToComment(s, commentId, text) {
-    return (await call(NET, graph(`${commentId}/replies`), { form: { message: text }, token: s.token })).id;
+    return (await call(NET, graph(`${commentId}/replies`), { form: { message: text }, token: s.token, commits: true })).id;
   },
   async hideComment(s, commentId, hidden) {
     await call(NET, graph(commentId), { form: { hide: String(hidden) }, token: s.token });
@@ -205,6 +208,6 @@ export const instagram: Provider = {
     });
   },
   async sendMessage(s, contactId, text) {
-    return (await call(NET, graph('me/messages'), { json: { recipient: { id: contactId }, message: { text } }, token: s.token })).message_id;
+    return (await call(NET, graph('me/messages'), { json: { recipient: { id: contactId }, message: { text } }, token: s.token, commits: true })).message_id;
   },
 };

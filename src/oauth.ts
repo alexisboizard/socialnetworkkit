@@ -35,7 +35,8 @@ export const oauthProvider: OAuthServerProvider = {
   clientsStore: {
     getClient: (id) => {
       const row = get<{ data: string }>('SELECT data FROM oauth_clients WHERE id = ?', id);
-      return row && JSON.parse(row.data);
+      // Sans cela, un assistant enregistré avec un secret serait coupé au bout de 30 jours ; l'accès se retire dans Connexions.
+      return row && { ...JSON.parse(row.data), client_secret_expires_at: 0 };
     },
     registerClient: (client) => {
       const full = client as OAuthClientInformationFull; // le SDK a déjà ajouté client_id

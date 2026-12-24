@@ -1,6 +1,6 @@
 import { config } from './config.ts';
 import { all, get, run, tx } from './db.ts';
-import { AuthExpiredError, UserError } from './errors.ts';
+import { AuthExpiredError, UnavailableError, UserError } from './errors.ts';
 import { isPlatform, providers } from './providers/index.ts';
 import { tiktokCreatorInfo } from './providers/tiktok.ts';
 import type { PlatformName, Provider, Session } from './providers/types.ts';
@@ -107,6 +107,7 @@ async function refreshIfNeeded(account: AccountRow, provider: Provider) {
     await job;
   } catch (error) {
     if (Date.parse(account.expires_at) > Date.now()) return; // le jeton actuel marche encore
+    if (error instanceof UnavailableError) throw error; // panne passagère : on réessaiera au prochain appel
     run('UPDATE accounts SET needs_reconnect = 1 WHERE id = ?', account.id);
     throw new AuthExpiredError(`La connexion à ${provider.label} a expiré. Reconnecte le compte ${account.username}.`);
   }

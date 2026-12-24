@@ -69,7 +69,7 @@ async function planning() {
     api(`/posts?from=${weekStart.toISOString()}&to=${end.toISOString()}`), api('/posts?status=draft'), api('/posts?status=failed'),
   ]);
   const dated = posts.filter((p) => p.scheduledFor || p.publishedAt);
-  const undated = [...drafts, ...failed.filter((p) => !p.scheduledFor)];
+  const undated = [...posts.filter((p) => p.status === 'publishing' && !p.scheduledFor), ...drafts, ...failed.filter((p) => !p.scheduledFor)];
   const today = new Date().toDateString();
   const days = Array.from({ length: 7 }, (_, i) => {
     const day = addDays(weekStart, i);
