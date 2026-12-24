@@ -2,6 +2,10 @@
 
 Une plateforme auto-hébergée pour gérer Instagram, Facebook et TikTok au même endroit, depuis un tableau de bord ou en discutant avec Claude, ChatGPT ou tout autre assistant compatible MCP.
 
+[![Démonstration : connecter ses comptes, programmer un post, demander à l'assistant, répondre et lire les statistiques](docs/demo.gif)](docs/demo.mp4)
+
+[Voir la vidéo complète](docs/demo.mp4) (1 min 12, sans son, données de démonstration)
+
 | | Instagram | Facebook (Pages) | TikTok |
 |---|---|---|---|
 | Publier et programmer | images, reels, carrousels, stories | texte, images, vidéo | vidéo, photos, brouillon dans l'app |
