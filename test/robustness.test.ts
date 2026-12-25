@@ -48,6 +48,16 @@ test('TikTok : erreur serveur sur le dernier morceau, à vérifier', async () =>
   assert.equal((await publish('tiktok', [video.id], { tiktokPrivacy: 'SELF_ONLY' })).status, 'uncertain');
 });
 
+test('TikTok : vidéo en brouillon, la légende à recopier est signalée', async () => {
+  overrides.push({ match: /status\/fetch/, reply: () => [200, { data: { status: 'SEND_TO_USER_INBOX' }, error: { code: 'ok' } }] });
+  const target = await publish('tiktok', [video.id], { tiktokDraft: true });
+  assert.equal(target.status, 'published');
+  assert.match(target.message!, /ne reçoit pas la légende/);
+  const init = calls.findLast((c) => c.path.endsWith('/init/'))!;
+  assert.equal(init.path, '/v2/post/publish/inbox/video/init/');
+  assert.deepEqual(Object.keys(init.body), ['source_info']);
+});
+
 test('TikTok : identifiant à 19 chiffres conservé dans le lien', async () => {
   overrides.push({ match: /status\/fetch/, reply: () => 'grand identifiant' });
   assert.match((await publish('tiktok', [video.id], { tiktokPrivacy: 'SELF_ONLY' })).url!, /\/7512345678901234567$/);

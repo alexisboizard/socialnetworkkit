@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import pkg from '../package.json' with { type: 'json' };
 import * as accounts from './accounts.ts';
 import { config } from './config.ts';
 import { UserError } from './errors.ts';
@@ -31,7 +32,7 @@ const options = z.object({
   }).nullable().optional().describe('Instagram, reel seulement : musique ajoutée à la publication. null la retire'),
   tiktokPrivacy: z.enum(['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY']).nullable().optional()
     .describe('TikTok : visibilité, obligatoire sauf brouillon. Lis get_tiktok_options et demande à la personne.'),
-  tiktokDraft: z.boolean().optional().describe("TikTok : déposer dans l'app comme brouillon, que la personne termine elle-même (choix de la musique)"),
+  tiktokDraft: z.boolean().optional().describe("TikTok : déposer dans l'app comme brouillon, que la personne termine elle-même (choix de la musique). La légende d'une vidéo n'est pas transmise : la personne doit la coller"),
   aiGenerated: z.boolean().optional().describe('TikTok et Instagram : contenu réalisé ou modifié de façon réaliste par IA'),
   tiktokOwnBrand: z.boolean().optional().describe('TikTok : le post promeut la propre marque de la personne. À lui demander si le post est promotionnel'),
   tiktokPaidPartnership: z.boolean().optional().describe("TikTok : partenariat rémunéré pour une autre marque, seulement si la personne l'a dit"),
@@ -52,7 +53,7 @@ const PUBLIC = { readOnlyHint: false, destructiveHint: true, openWorldHint: true
 const REMOVE = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
 
 export function createMcpServer(auth: { name: string; canWrite: boolean }) {
-  const server = new McpServer({ name: 'social-network-kit', version: '0.1.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'social-network-kit', version: pkg.version }, { instructions: INSTRUCTIONS });
 
   function tool<S extends z.ZodRawShape>(
     name: string, title: string, description: string, annotations: { readOnlyHint: boolean } & Record<string, boolean>, inputSchema: S,
