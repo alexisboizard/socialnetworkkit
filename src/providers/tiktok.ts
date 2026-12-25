@@ -137,7 +137,10 @@ export const tiktok: Provider = {
       // Une lecture ratée ne dit rien du résultat : on relit au tour suivant.
       const state = await call(NET, api('post/publish/status/fetch/'), { json: { publish_id: publishId }, token: s.token }).catch(() => null);
       if (state?.data?.status === 'FAILED') throw new UserError(`TikTok a refusé le post : ${state.data.fail_reason}`);
-      if (state?.data?.status === 'SEND_TO_USER_INBOX') return { message: "Brouillon déposé dans l'app TikTok : termine-le depuis tes notifications." };
+      if (state?.data?.status === 'SEND_TO_USER_INBOX') {
+        const caption = video && content.trim() ? " TikTok ne reçoit pas la légende d'une vidéo en brouillon : copie-la depuis ce post." : '';
+        return { message: `Brouillon déposé dans l'app TikTok : termine-le depuis tes notifications.${caption}` };
+      }
       if (state?.data?.status === 'PUBLISH_COMPLETE') {
         const id = state.data.publicaly_available_post_id?.[0]; // orthographe de TikTok
         return id ? { externalId: String(id), url: `https://www.tiktok.com/@${s.username}/video/${id}` } : {};

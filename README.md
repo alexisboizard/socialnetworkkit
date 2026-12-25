@@ -43,7 +43,7 @@ Pour tes propres comptes, l'accès standard suffit. Gérer les comptes d'autres 
 
 **TikTok** : sur [developers.tiktok.com](https://developers.tiktok.com/apps), crée une application avec Login Kit et Content Posting API (Direct Post activé). Demande les autorisations `user.info.basic`, `user.info.profile`, `user.info.stats`, `video.list`, `video.publish`, `video.upload`. Adresse de retour : `PUBLIC_URL/connect/tiktok/callback`. Site : `PUBLIC_URL`, conditions d'utilisation : `PUBLIC_URL/terms`, politique de confidentialité : `PUBLIC_URL/privacy`. Relis ces textes avant de les utiliser.
 
-> Tant que TikTok n'a pas audité l'application, la publication directe n'est acceptée que depuis un compte **privé**. En attendant, coche « Déposer en brouillon dans l'app TikTok » et termine le post sur ton téléphone.
+> Tant que TikTok n'a pas audité l'application, la publication directe n'est acceptée que depuis un compte **privé**. En attendant, coche « Déposer en brouillon dans l'app TikTok » et termine le post sur ton téléphone. TikTok ne reçoit pas la légende d'une vidéo déposée en brouillon : copie-la depuis le post et colle-la dans l'app.
 
 Pour publier des photos sur TikTok, vérifie aussi ton domaine chez eux. Si tu choisis la vérification par fichier, place ce fichier dans le dossier `verification` du volume de données.
 

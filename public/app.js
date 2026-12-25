@@ -157,7 +157,7 @@ async function openEditor(post = null, date = null) {
   story.addEventListener('change', showAudio);
   const storyField = h('label', { className: 'choice' }, story, 'Publier en story sur Instagram, sans légende');
   const tiktokFields = h('fieldset', {}, h('legend', {}, 'TikTok'), h('label', {}, 'Qui peut voir la vidéo', privacy),
-    h('label', { className: 'choice' }, draftBox, "Déposer en brouillon dans l'app TikTok"),
+    h('label', { className: 'choice' }, draftBox, "Déposer en brouillon dans l'app TikTok (la légende d'une vidéo sera à coller dans l'app)"),
     h('label', { className: 'choice' }, own, 'Fait la promotion de ma marque'), h('label', { className: 'choice' }, paid, 'Partenariat rémunéré avec une autre marque'));
   const aiField = h('label', { className: 'choice' }, ai, 'Signaler un contenu réalisé avec une IA (Instagram et TikTok)');
   let loadedFor;

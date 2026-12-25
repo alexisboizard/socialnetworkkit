@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { after, afterEach, test } from 'node:test';
 import sharp from 'sharp';
+import pkg from '../package.json' with { type: 'json' };
 import { calls, overrides, PASSWORD, site } from './setup.ts';
 
 const accounts = await import('../src/accounts.ts');
@@ -195,6 +196,7 @@ async function connect(access: 'read' | 'write') {
   assert.equal(await auth(provider, { serverUrl: `${site}/mcp`, authorizationCode: back.searchParams.get('code')! }), 'AUTHORIZED');
   const client = new Client({ name: 'test', version: '1' });
   await client.connect(new StreamableHTTPClientTransport(new URL(`${site}/mcp`), { authProvider: provider }));
+  assert.equal(client.getServerVersion()?.version, pkg.version);
   return { client, provider, saved: () => saved };
 }
 
