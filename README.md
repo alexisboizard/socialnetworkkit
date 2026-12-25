@@ -1,6 +1,6 @@
 # Social Network Kit
 
-Une plateforme auto-hébergée pour gérer Instagram, Facebook et TikTok au même endroit, depuis un tableau de bord ou en discutant avec Claude, ChatGPT ou tout autre assistant compatible MCP.
+Une plateforme open source et auto-hébergée pour gérer Instagram, Facebook et TikTok au même endroit, depuis un tableau de bord ou en discutant avec Claude, ChatGPT ou tout autre assistant compatible MCP.
 
 [![Démonstration : connecter ses comptes, programmer un post, demander à l'assistant, répondre et lire les statistiques](docs/demo.gif)](docs/demo.mp4)
 
@@ -98,3 +98,7 @@ npm test
 ```
 
 Les tests utilisent de faux serveurs Meta et TikTok. Le code est dans `src/` : un connecteur par réseau dans `providers/`, la publication dans `posts.ts`, la réception et les statistiques dans `inbox.ts`, les outils des assistants dans `mcp.ts`. Pour ajouter un réseau, écris un connecteur qui respecte `providers/types.ts` et déclare-le dans `providers/index.ts`.
+
+## Licence
+
+Projet open source sous [licence MIT](LICENSE) : tu peux l'utiliser, le modifier et le redistribuer librement, en conservant la mention de licence. Il n'est affilié ni à Meta ni à TikTok.
