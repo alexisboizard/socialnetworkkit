@@ -20,6 +20,10 @@ export interface PostOptions {
   tiktokPrivacy?: 'PUBLIC_TO_EVERYONE' | 'MUTUAL_FOLLOW_FRIENDS' | 'FOLLOWER_OF_CREATOR' | 'SELF_ONLY';
   /** TikTok : déposer dans l'app comme brouillon à terminer à la main. */
   tiktokDraft?: boolean;
+  /** TikTok : interactions permises. Absent vaut non : TikTok exige que la personne les active elle-même. */
+  tiktokAllowComment?: boolean;
+  tiktokAllowDuet?: boolean;
+  tiktokAllowStitch?: boolean;
   /** TikTok et Instagram : contenu réalisé ou modifié de façon réaliste par IA. */
   aiGenerated?: boolean;
   /** TikTok : le post fait la promotion de sa propre marque. */

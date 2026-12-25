@@ -121,11 +121,12 @@ async function openEditor(post = null, date = null) {
   function count() { counter.textContent = `${content.value.length} caractères${has('instagram') || has('tiktok') ? ' sur 2200' : ''}`; }
   const comment = h('textarea', { rows: 2, value: o.firstComment ?? '', disabled: !editable });
   const story = h('input', { type: 'checkbox', checked: Boolean(o.instagramStory), disabled: !editable });
-  const draftBox = h('input', { type: 'checkbox', checked: Boolean(o.tiktokDraft), disabled: !editable });
+  const draftBox = h('input', { type: 'checkbox', checked: Boolean(o.tiktokDraft), disabled: !editable, onchange: () => drawTiktok() });
   const ai = h('input', { type: 'checkbox', checked: Boolean(o.aiGenerated), disabled: !editable });
-  const own = h('input', { type: 'checkbox', checked: Boolean(o.tiktokOwnBrand), disabled: !editable });
-  const paid = h('input', { type: 'checkbox', checked: Boolean(o.tiktokPaidPartnership), disabled: !editable });
-  const privacy = h('select', { disabled: !editable }, h('option', { value: '' }, 'À choisir'));
+  const box = (checked) => h('input', { type: 'checkbox', checked: Boolean(checked), disabled: !editable, onchange: () => drawTiktok() });
+  const [own, paid, commercial] = [box(o.tiktokOwnBrand), box(o.tiktokPaidPartnership), box(o.tiktokOwnBrand || o.tiktokPaidPartnership)];
+  const [allowComment, allowDuet, allowStitch] = [box(o.tiktokAllowComment), box(o.tiktokAllowDuet), box(o.tiktokAllowStitch)];
+  const privacy = h('select', { disabled: !editable, onchange: () => drawTiktok() }, h('option', { value: '' }, 'À choisir'));
   const schedule = h('input', { type: 'datetime-local', disabled: !editable, value: post?.scheduledFor ? forInput(new Date(post.scheduledFor)) : date ? forInput(date) : '' });
   const error = h('p', { className: 'error', role: 'alert' });
 
@@ -156,9 +157,65 @@ async function openEditor(post = null, date = null) {
   const showAudio = () => { audioField.hidden = !canHaveAudio(); };
   story.addEventListener('change', showAudio);
   const storyField = h('label', { className: 'choice' }, story, 'Publier en story sur Instagram, sans légende');
-  const tiktokFields = h('fieldset', {}, h('legend', {}, 'TikTok'), h('label', {}, 'Qui peut voir la vidéo', privacy),
-    h('label', { className: 'choice' }, draftBox, "Déposer en brouillon dans l'app TikTok"),
-    h('label', { className: 'choice' }, own, 'Fait la promotion de ma marque'), h('label', { className: 'choice' }, paid, 'Partenariat rémunéré avec une autre marque'));
+
+  // Règles d'affichage imposées par TikTok : developers.tiktok.com/docs/en/content-sharing-guidelines
+  let creator = null; // null : pas encore lu, ou illisible
+  let creatorError = '';
+  let videoSeconds = null;
+  const choice = (input, text) => h('label', { className: 'choice' }, input, text);
+  const creatorName = h('p');
+  const duetField = choice(allowDuet, 'Duos');
+  const stitchField = choice(allowStitch, 'Collages');
+  const brandLabel = h('p', { className: 'soft small' });
+  const brandFields = h('div', { className: 'stack' }, choice(own, 'Ta marque : tu fais la promotion de toi-même ou de ton activité'),
+    choice(paid, "Contenu de marque : partenariat rémunéré avec une autre marque"), brandLabel);
+  const directFields = h('div', { className: 'stack' }, h('label', {}, 'Qui peut voir ce post', privacy),
+    h('fieldset', {}, h('legend', {}, 'Autoriser'), choice(allowComment, 'Commentaires'), duetField, stitchField),
+    choice(commercial, 'Ce post fait la promotion d’une marque, d’un produit ou d’un service'), brandFields);
+  const tiktokNote = h('p', { className: 'error small', role: 'status' });
+  const tiktokFields = h('fieldset', {}, h('legend', {}, 'TikTok'), creatorName, choice(draftBox, "Déposer en brouillon dans l'app TikTok"), directFields, tiktokNote);
+  const legal = (path, text) => webLink(`https://www.tiktok.com/legal/page/global/${path}/en`, text);
+  const consent = h('p', { className: 'small' });
+  const pickedVideo = () => picked.map((x) => library.find((m) => m.id === x)).find((m) => m?.type === 'video');
+
+  /** Ce qui empêche une publication directe sur TikTok, ou une chaîne vide. */
+  function tiktokProblem() {
+    if (!has('tiktok') || draftBox.checked) return '';
+    if (commercial.checked && !own.checked && !paid.checked) return 'Indique si ce post fait la promotion de ta marque, d’une autre marque, ou des deux.';
+    if (creator && videoSeconds > creator.maxVideoSeconds) return `Cette vidéo dure ${Math.ceil(videoSeconds)} s. TikTok accepte ${creator.maxVideoSeconds} s au maximum pour ce compte.`;
+    return privacy.value ? '' : 'Choisis qui peut voir ce post sur TikTok.';
+  }
+  function drawTiktok() {
+    const branded = commercial.checked && paid.checked;
+    const secret = [...privacy.options].find((x) => x.value === 'SELF_ONLY');
+    if (secret) {
+      secret.disabled = branded;
+      secret.textContent = branded ? `${PRIVACY.SELF_ONLY} (impossible pour un contenu de marque)` : PRIVACY.SELF_ONLY;
+      if (branded && secret.selected) privacy.value = '';
+    }
+    directFields.hidden = draftBox.checked;
+    brandFields.hidden = !commercial.checked;
+    duetField.hidden = stitchField.hidden = !pickedVideo();
+    for (const [input, off] of [[allowComment, creator?.commentDisabled], [allowDuet, creator?.duetDisabled], [allowStitch, creator?.stitchDisabled]]) {
+      input.disabled = !editable || Boolean(off);
+      input.parentElement.title = off ? 'Désactivé dans les réglages de ton compte TikTok' : '';
+      if (off) input.checked = false;
+    }
+    creatorName.textContent = creator ? `Compte : ${creator.nickname}` : creatorError || 'Lecture du compte TikTok…';
+    creatorName.className = creatorError ? 'error' : '';
+    brandLabel.textContent = paid.checked ? 'Le post portera la mention « Partenariat rémunéré ».' : own.checked ? 'Le post portera la mention « Contenu promotionnel ».' : '';
+    const problem = editable ? tiktokProblem() : '';
+    tiktokNote.textContent = problem;
+    consent.hidden = !editable || !has('tiktok') || draftBox.checked;
+    consent.replaceChildren('En publiant, tu acceptes ', ...(branded ? [legal('bc-policy', 'la politique de TikTok sur les contenus de marque'), ' et '] : []),
+      legal('music-usage-confirmation', "la confirmation d'utilisation de la musique de TikTok"), '. Le post peut mettre quelques minutes à apparaître sur ton profil.');
+    if (!editable) return;
+    const [plan, now] = buttons;
+    for (const [button, reason] of [[plan, problem], [now, problem || (has('tiktok') && !draftBox.checked && creatorError)]]) {
+      button.disabled = Boolean(reason);
+      button.title = reason || '';
+    }
+  }
   const aiField = h('label', { className: 'choice' }, ai, 'Signaler un contenu réalisé avec une IA (Instagram et TikTok)');
   let loadedFor;
   async function options() {
@@ -168,16 +225,32 @@ async function openEditor(post = null, date = null) {
     showAudio();
     storyField.hidden = !has('instagram');
     tiktokFields.hidden = !has('tiktok');
+    drawTiktok();
     const account = overview.accounts.find((a) => chosen.has(a.id) && a.platform === 'tiktok');
     if (!account || loadedFor === account.id) return;
     loadedFor = account.id;
-    const allowed = await api(`/accounts/${account.id}/tiktok`).then((x) => x.privacyOptions).catch((e) => { error.textContent = e.message; return o.tiktokPrivacy ? [o.tiktokPrivacy] : []; });
+    creator = null; creatorError = '';
+    try { creator = await api(`/accounts/${account.id}/tiktok`); } catch (e) { creatorError = `${e.message} Réessaie plus tard.`; }
+    const allowed = creator?.privacyOptions ?? (o.tiktokPrivacy ? [o.tiktokPrivacy] : []);
     privacy.replaceChildren(h('option', { value: '' }, 'À choisir'), ...allowed.map((v) => h('option', { value: v, selected: v === o.tiktokPrivacy }, PRIVACY[v] ?? v)));
+    drawTiktok();
   }
 
   const picker = h('div', { className: 'picker' });
+  const watch = h('div');
+  /** Aperçu du premier média, et durée de la vidéo, que TikTok limite compte par compte. */
+  function drawPreview() {
+    const m = pickedVideo() ?? library.find((x) => x.id === picked[0]);
+    if (watch.dataset.id === (m?.id ?? '')) return;
+    watch.dataset.id = m?.id ?? '';
+    videoSeconds = null;
+    watch.replaceChildren(...(!m ? [] : [m.type === 'image' ? preview(m, 'watch') : h('video', { src: m.url, className: 'watch', controls: true, preload: 'metadata', 'aria-label': m.name,
+      onloadedmetadata: (e) => { if (watch.contains(e.target)) { videoSeconds = e.target.duration; drawTiktok(); } } })]));
+  }
   function drawPicker() {
     showAudio();
+    drawPreview();
+    drawTiktok();
     picker.replaceChildren(...library.map((m) => {
       const rank = picked.indexOf(m.id);
       return h('button', {
@@ -186,12 +259,12 @@ async function openEditor(post = null, date = null) {
       }, preview(m), rank >= 0 && h('b', {}, String(rank + 1)));
     }));
   }
-  drawPicker();
   const file = fileInput(async (added) => { library.unshift(...added); picked.push(...added.map((m) => m.id)); drawPicker(); });
 
   const body = () => ({
     accountIds: [...chosen], content: content.value, mediaIds: picked, profileId: post?.profileId ?? overview.profiles[0].id,
-    options: { firstComment: comment.value.trim() || null, instagramAudio: canHaveAudio() ? audio : null, instagramStory: story.checked, tiktokDraft: draftBox.checked, aiGenerated: ai.checked, tiktokOwnBrand: own.checked, tiktokPaidPartnership: paid.checked, tiktokPrivacy: privacy.value || null },
+    options: { firstComment: comment.value.trim() || null, instagramAudio: canHaveAudio() ? audio : null, instagramStory: story.checked, tiktokDraft: draftBox.checked, aiGenerated: ai.checked, tiktokOwnBrand: commercial.checked && own.checked, tiktokPaidPartnership: commercial.checked && paid.checked,
+      tiktokAllowComment: allowComment.checked, tiktokAllowDuet: allowDuet.checked, tiktokAllowStitch: allowStitch.checked, tiktokPrivacy: privacy.value || null },
   });
   const save = (scheduledFor) => (post ? api(`/posts/${post.id}`, 'PATCH', { ...body(), scheduledFor }) : api('/posts', 'POST', { ...body(), scheduledFor }));
   const attempt = (work, message) => async () => {
@@ -227,15 +300,16 @@ async function openEditor(post = null, date = null) {
         h('input', { type: 'checkbox', checked: chosen.has(a.id), disabled: !editable || a.needsReconnect, onchange: (e) => { e.target.checked ? chosen.add(a.id) : chosen.delete(a.id); options(); } }),
         h('span', {}, net(a.platform), `${LABELS[a.platform]}, ${a.username}`, a.needsReconnect && ' (à reconnecter)'))) : h('p', { className: 'soft' }, 'Aucun compte connecté.')),
     h('label', {}, 'Légende', content, counter),
-    h('fieldset', {}, h('legend', {}, 'Images et vidéos'), library.length > 0 && picker, editable && file),
+    h('fieldset', {}, h('legend', {}, 'Images et vidéos'), library.length > 0 && picker, watch, editable && file),
     audioField, storyField, aiField, commentField, tiktokFields,
     editable && h('label', {}, 'Date et heure', schedule),
-    error,
+    error, consent,
     h('div', { className: 'row actions' }, buttons,
       post && post.status !== 'publishing' && action('Supprimer', async () => {
         const online = post.targets.some((t) => t.status === 'published');
         if (confirm(online ? "Retirer ce post d'ici ? Il restera en ligne sur les réseaux." : 'Supprimer ce post ?')) await attempt(() => api(`/posts/${post.id}`, 'DELETE'), 'Post supprimé.')();
       }, { className: 'quiet danger' }))));
+  drawPicker();
   options();
   editor.showModal();
 }
