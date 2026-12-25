@@ -103,10 +103,10 @@ export const tiktok: Provider = {
         throw new UserError(`TikTok n'autorise pas cette visibilité pour ce compte. Choix possibles : ${creator.privacyOptions.join(', ')}.`);
       }
       Object.assign(post, {
-        privacy_level: options.tiktokPrivacy, disable_comment: creator.commentDisabled,
+        privacy_level: options.tiktokPrivacy, disable_comment: creator.commentDisabled || !options.tiktokAllowComment,
         brand_content_toggle: Boolean(options.tiktokPaidPartnership), brand_organic_toggle: Boolean(options.tiktokOwnBrand), is_aigc: Boolean(options.aiGenerated),
       });
-      if (video) Object.assign(post, { disable_duet: creator.duetDisabled, disable_stitch: creator.stitchDisabled });
+      if (video) Object.assign(post, { disable_duet: creator.duetDisabled || !options.tiktokAllowDuet, disable_stitch: creator.stitchDisabled || !options.tiktokAllowStitch });
     }
 
     let publishId: string;

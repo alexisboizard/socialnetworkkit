@@ -68,10 +68,18 @@ test('publie sur les trois réseaux et garde les liens', async () => {
   const tt = posts.createPost({ accountIds: [id('tiktok')], content: 'Clip', mediaIds: [video.id], options: { tiktokPrivacy: 'SELF_ONLY' } }, 'test');
   assert.equal((await posts.publishPost(tt.id)).targets[0]!.url, 'https://www.tiktok.com/@atelier.tt/video/777');
   const init = calls.find((c) => c.path === '/v2/post/publish/video/init/')!;
-  assert.deepEqual(init.body.post_info, { privacy_level: 'SELF_ONLY', disable_comment: false, brand_content_toggle: false, brand_organic_toggle: false, is_aigc: false, disable_duet: false, disable_stitch: false, title: 'Clip' });
+  assert.deepEqual(init.body.post_info, { privacy_level: 'SELF_ONLY', disable_comment: true, brand_content_toggle: false, brand_organic_toggle: false, is_aigc: false, disable_duet: true, disable_stitch: true, title: 'Clip' });
   const sent = calls.find((c) => c.path === '/upload')!;
   assert.equal(sent.body.length, 112);
   await assert.rejects(posts.publishPost(tt.id), /déjà publié/);
+});
+
+test('TikTok : interactions fermées sauf accord, et jamais contre les réglages du compte', async () => {
+  overrides.push({ match: /creator_info/, reply: () => [200, { data: { privacy_level_options: ['SELF_ONLY'], stitch_disabled: true }, error: { code: 'ok' } }] });
+  const options = { tiktokPrivacy: 'SELF_ONLY', tiktokAllowComment: true, tiktokAllowStitch: true } as const;
+  await posts.publishPost(posts.createPost({ accountIds: [id('tiktok')], content: 'Clip', mediaIds: [video.id], options }, 'test').id);
+  const { disable_comment, disable_duet, disable_stitch } = calls.findLast((c) => c.path === '/v2/post/publish/video/init/')!.body.post_info;
+  assert.deepEqual({ disable_comment, disable_duet, disable_stitch }, { disable_comment: false, disable_duet: true, disable_stitch: true });
 });
 
 test('échec partiel : la relance ne republie pas ce qui est en ligne', async () => {
